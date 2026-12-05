@@ -15,7 +15,9 @@ export default function AdminLayout() {
     const { hash, pathname } = useLocation();
     const active = pathname.startsWith("/admin/products")
         ? "catalog"
-        : hash.slice(1) || "overview";
+        : pathname === "/admin"
+            ? hash.slice(1) || "overview"
+            : "";
     useEffect(() => {
         const previousTitle = document.title;
         document.title = "Quản trị cửa hàng | Hang Mobile";
@@ -55,6 +57,21 @@ export default function AdminLayout() {
                             <AdminIcon name={item.icon} /><span>{item.label}</span>
                         </Link>
                     ))}
+                    <Link
+                        to="/admin/categories"
+                        className={pathname === "/admin/categories" ? "is-active" : ""}
+                    >
+                        <AdminIcon name="grid" />
+                        <span>Danh mục</span>
+                    </Link>
+
+                    <Link
+                        to="/admin/brands"
+                        className={pathname === "/admin/brands" ? "is-active" : ""}
+                    >
+                        <AdminIcon name="store" />
+                        <span>Thương hiệu</span>
+                    </Link>
                 </nav>
 
                 <div className="ad-sidebar-bottom">
