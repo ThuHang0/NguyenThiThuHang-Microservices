@@ -6,12 +6,14 @@ import AdminLayout from "../layouts/AdminLayout";
 import HomePage from "../pages/client/HomePage";
 import ProductListPage from "../pages/client/ProductListPage";
 import DashboardPage from "../pages/admin/DashboardPage";
+import OrderSuccessPage from "../pages/client/OrderSuccessPage";
 
 export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<ClientLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="order-success" element={<OrderSuccessPage />} />
 
         <Route
           path="products"
