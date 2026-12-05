@@ -1,0 +1,56 @@
+package com.example.order_service.entity;
+import jakarta.persistence.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+@Entity
+@Table(name = "orders")
+public class Order {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    public Long getId() { return id; }
+    @org.hibernate.annotations.Nationalized
+    @Column(nullable=false, length=100)
+    @NotBlank @Size(max=100)
+    private String customerName;
+    public String getCustomerName() { return customerName; }
+    public void setCustomerName(String value) { this.customerName = value; }
+    @Column(nullable=false, length=15)
+    @NotBlank @Pattern(regexp="[0-9+() -]{9,15}", message="Số điện thoại không hợp lệ")
+    private String phone;
+    public String getPhone() { return phone; }
+    public void setPhone(String value) { this.phone = value; }
+    @org.hibernate.annotations.Nationalized
+    @Column(nullable=false, length=500)
+    @NotBlank @Size(max=500)
+    private String address;
+    public String getAddress() { return address; }
+    public void setAddress(String value) { this.address = value; }
+    @org.hibernate.annotations.Nationalized
+    @Column(length=1000)
+    @Size(max=1000)
+    private String note;
+    public String getNote() { return note; }
+    public void setNote(String value) { this.note = value; }
+    @Column(nullable=false, length=20)
+    @NotBlank @Pattern(regexp="PENDING|CONFIRMED|SHIPPING|COMPLETED|CANCELLED")
+    private String status = "PENDING";
+    public String getStatus() { return status; }
+    public void setStatus(String value) { this.status = value; }
+    @Column(nullable=false, updatable=false)
+    private LocalDateTime createdAt = LocalDateTime.now();
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime value) { this.createdAt = value; }
+    @Column(nullable=false, precision=15, scale=2)
+    private BigDecimal totalAmount = BigDecimal.ZERO;
+    public BigDecimal getTotalAmount() { return totalAmount; }
+    public void setTotalAmount(BigDecimal value) { this.totalAmount = value; }
+    @OneToMany(cascade=CascadeType.ALL, orphanRemoval=true, fetch=FetchType.EAGER) @JoinColumn(name="order_id", nullable=false)
+    @NotEmpty @Size(max=100)
+    private List<@NotNull @Valid OrderItem> items = new ArrayList<>();
+    public List<OrderItem> getItems() { return items; }
+    public void setItems(List<OrderItem> value) { this.items = value; }
+
+}

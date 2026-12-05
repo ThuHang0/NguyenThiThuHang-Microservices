@@ -9,14 +9,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.product_service.entity.Category;
 import com.example.product_service.repository.CategoryRepository;
+import com.example.product_service.repository.ProductRepository;
 
 @Service
 public class CategoryService {
 
     private final CategoryRepository repository;
+    private final ProductRepository products;
 
-    public CategoryService(CategoryRepository repository) {
+    public CategoryService(CategoryRepository repository, ProductRepository products) {
         this.repository = repository;
+        this.products = products;
     }
 
     public List<Category> getAll() {
@@ -46,6 +49,9 @@ public class CategoryService {
 
     @Transactional
     public void delete(Long id) {
+        if (products.existsByCategoryId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Danh mục đang có sản phẩm");
+        }
         repository.delete(getById(id));
     }
 }
