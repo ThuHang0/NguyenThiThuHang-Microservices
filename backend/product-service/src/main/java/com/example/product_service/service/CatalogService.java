@@ -1,7 +1,8 @@
 package com.example.product_service.service;
 
 import java.util.List;
-
+import com.example.product_service.dto.BrandRequest;
+import com.example.product_service.dto.BrandResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,24 +36,41 @@ public class CatalogService {
     }
 
     private ResourceNotFoundException missing(String label, Long id) {
-    return new ResourceNotFoundException(
-            "Không tìm thấy " + label + " " + id
-    );
+        return new ResourceNotFoundException(
+                "Không tìm thấy " + label + " " + id);
     }
 
-    public List<Brand> allBrand() {
-        return brands.findAll();
+    private BrandResponse toBrandResponse(Brand brand) {
+        return new BrandResponse(
+                brand.getId(),
+                brand.getName(),
+                brand.getDescription());
     }
 
+    public List<BrandResponse> allBrand() {
+        return brands.findAll()
+                .stream()
+                .map(this::toBrandResponse)
+                .toList();
+    }
+
+    // Dùng nội bộ khi gán thương hiệu cho sản phẩm.
     public Brand getBrand(Long id) {
-        return brands.findById(id).orElseThrow(() -> missing("thương hiệu", id));
+        return brands.findById(id)
+                .orElseThrow(() -> missing("thương hiệu", id));
     }
 
-    public Brand saveBrand(Long id, Brand input) {
-        Brand b = id == null ? new Brand() : getBrand(id);
-        b.setName(input.getName().trim());
-        b.setDescription(input.getDescription());
-        return brands.save(b);
+    public BrandResponse getBrandDetail(Long id) {
+        return toBrandResponse(getBrand(id));
+    }
+
+    public BrandResponse saveBrand(Long id, BrandRequest input) {
+        Brand brand = id == null ? new Brand() : getBrand(id);
+
+        brand.setName(input.name().trim());
+        brand.setDescription(input.description());
+
+        return toBrandResponse(brands.save(brand));
     }
 
     public void deleteBrand(Long id) {
@@ -71,25 +89,25 @@ public class CatalogService {
     }
 
     public ProductResponse saveProduct(Long id, ProductRequest input) {
-    Product product = id == null
-            ? new Product()
-            : getProduct(id);
+        Product product = id == null
+                ? new Product()
+                : getProduct(id);
 
-    Category category = categories.getById(input.categoryId());
-    Brand brand = getBrand(input.brandId());
+        Category category = categories.getById(input.categoryId());
+        Brand brand = getBrand(input.brandId());
 
-    product.setName(input.name().trim());
-    product.setSku(input.sku().trim());
-    product.setPrice(input.price());
-    product.setQuantity(input.quantity());
-    product.setActive(input.active());
-    product.setDescription(input.description());
-    product.setSpecifications(input.specifications());
-    product.setCategory(category);
-    product.setBrand(brand);
+        product.setName(input.name().trim());
+        product.setSku(input.sku().trim());
+        product.setPrice(input.price());
+        product.setQuantity(input.quantity());
+        product.setActive(input.active());
+        product.setDescription(input.description());
+        product.setSpecifications(input.specifications());
+        product.setCategory(category);
+        product.setBrand(brand);
 
-    Product savedProduct = products.save(product);
-    return toProductResponse(savedProduct);
+        Product savedProduct = products.save(product);
+        return toProductResponse(savedProduct);
     }
 
     public void deleteProduct(Long id) {
@@ -124,18 +142,17 @@ public class CatalogService {
     }
 
     private ProductResponse toProductResponse(Product product) {
-    return new ProductResponse(
-            product.getId(),
-            product.getName(),
-            product.getPrice(),
-            product.getQuantity(),
-            product.getActive(),
-            product.getSku(),
-            product.getCategory().getId(),
-            product.getBrand().getId(),
-            product.getDescription(),
-            product.getSpecifications()
-        );
+        return new ProductResponse(
+                product.getId(),
+                product.getName(),
+                product.getPrice(),
+                product.getQuantity(),
+                product.getActive(),
+                product.getSku(),
+                product.getCategory().getId(),
+                product.getBrand().getId(),
+                product.getDescription(),
+                product.getSpecifications());
     }
 
     public List<ProductResponse> getProducts() {

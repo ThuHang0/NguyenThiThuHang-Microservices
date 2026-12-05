@@ -7,51 +7,83 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.product_service.dto.CategoryRequest;
+import com.example.product_service.dto.CategoryResponse;
 import com.example.product_service.entity.Category;
 import com.example.product_service.repository.CategoryRepository;
 import com.example.product_service.repository.ProductRepository;
 
 @Service
+@Transactional
 public class CategoryService {
 
     private final CategoryRepository repository;
     private final ProductRepository products;
 
-    public CategoryService(CategoryRepository repository, ProductRepository products) {
+    public CategoryService(
+            CategoryRepository repository,
+            ProductRepository products) {
+
         this.repository = repository;
         this.products = products;
     }
 
-    public List<Category> getAll() {
-        return repository.findAll();
+    private CategoryResponse toResponse(Category category) {
+        return new CategoryResponse(
+                category.getId(),
+                category.getName(),
+                category.getDescription()
+        );
     }
 
+    public List<CategoryResponse> getAll() {
+        return repository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    // Dùng nội bộ khi gán danh mục cho sản phẩm.
     public Category getById(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Không tìm thấy danh mục " + id));
+                        HttpStatus.NOT_FOUND,
+                        "Không tìm thấy danh mục " + id
+                ));
     }
 
-    public Category create(Category input) {
+    public CategoryResponse getDetail(Long id) {
+        return toResponse(getById(id));
+    }
+
+    public CategoryResponse create(CategoryRequest input) {
         Category category = new Category();
-        category.setName(input.getName());
-        category.setDescription(input.getDescription());
-        return repository.save(category);
+
+        category.setName(input.name().trim());
+        category.setDescription(input.description());
+
+        return toResponse(repository.save(category));
     }
 
-    @Transactional
-    public Category update(Long id, Category input) {
+    public CategoryResponse update(Long id, CategoryRequest input) {
         Category category = getById(id);
-        category.setName(input.getName());
-        category.setDescription(input.getDescription());
-        return repository.save(category);
+
+        category.setName(input.name().trim());
+        category.setDescription(input.description());
+
+        return toResponse(repository.save(category));
     }
 
-    @Transactional
     public void delete(Long id) {
+        Category category = getById(id);
+
         if (products.existsByCategoryId(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Danh mục đang có sản phẩm");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Danh mục đang có sản phẩm"
+            );
         }
-        repository.delete(getById(id));
+
+        repository.delete(category);
     }
 }

@@ -3,17 +3,10 @@ package com.example.product_service.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-import com.example.product_service.entity.Category;
+import com.example.product_service.dto.CategoryRequest;
+import com.example.product_service.dto.CategoryResponse;
 import com.example.product_service.service.CategoryService;
 
 import jakarta.validation.Valid;
@@ -29,24 +22,28 @@ public class CategoryController {
     }
 
     @GetMapping
-    public List<Category> getAll() {
+    public List<CategoryResponse> getAll() {
         return service.getAll();
     }
 
     @GetMapping("/{id}")
-    public Category getById(@PathVariable Long id) {
-        return service.getById(id);
+    public CategoryResponse getById(@PathVariable Long id) {
+        return service.getDetail(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Category create(@Valid @RequestBody Category input) {
+    public CategoryResponse create(
+            @Valid @RequestBody CategoryRequest input) {
+
         return service.create(input);
     }
 
     @PutMapping("/{id}")
-    public Category update(@PathVariable Long id,
-                           @Valid @RequestBody Category input) {
+    public CategoryResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody CategoryRequest input) {
+
         return service.update(id, input);
     }
 
