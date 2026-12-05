@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.order_service.dto.ProductResponse;
 import com.example.order_service.entity.Order;
 import com.example.order_service.service.OrderService;
+import com.example.order_service.dto.OrderRequest;
+import com.example.order_service.dto.OrderResponse;
 
 import jakarta.validation.Valid;
 
@@ -45,8 +47,10 @@ public class OrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Order create(@Valid @RequestBody Order body) {
-        return service.save(null, body);
+    public OrderResponse create(
+            @Valid @RequestBody OrderRequest body) {
+
+        return service.createOrder(body);
     }
 
     @PutMapping("/{id}")

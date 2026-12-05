@@ -13,6 +13,12 @@ import com.example.order_service.dto.ProductResponse;
 import com.example.order_service.entity.Order;
 import com.example.order_service.entity.OrderItem;
 import com.example.order_service.repository.OrderRepository;
+import java.util.HashSet;
+import java.util.Set;
+
+import com.example.order_service.dto.OrderItemRequest;
+import com.example.order_service.dto.OrderRequest;
+import com.example.order_service.dto.OrderResponse;
 
 @Service
 @Transactional
@@ -26,6 +32,89 @@ public class OrderService {
 
         this.repository = repository;
         this.productClient = productClient;
+    }
+
+    @Transactional
+    public OrderResponse createOrder(OrderRequest request) {
+        Order order = new Order();
+
+        order.setCustomerName(request.customerName().trim());
+        order.setPhone(request.phone());
+        order.setAddress(request.address().trim());
+        order.setNote(request.note());
+        order.setStatus("PENDING");
+
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        Set<Long> productIds = new HashSet<>();
+
+        for (OrderItemRequest requestedItem : request.items()) {
+            // Mỗi sản phẩm chỉ xuất hiện một dòng trong đơn.
+            if (!productIds.add(requestedItem.productId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Sản phẩm bị lặp trong đơn hàng: "
+                                + requestedItem.productId());
+            }
+
+            // Lấy tên, giá và thông tin sản phẩm từ Product Service.
+            ProductResponse product = productClient.getById(requestedItem.productId());
+
+            if (product == null
+                    || product.name() == null
+                    || product.name().isBlank()
+                    || product.price() == null
+                    || product.price().signum() <= 0
+                    || product.quantity() == null
+                    || product.active() == null) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Product Service trả về dữ liệu không hợp lệ");
+            }
+
+            if (!product.active()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Sản phẩm đã ngừng kinh doanh: " + product.name());
+            }
+
+            if (requestedItem.quantity() > product.quantity()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Sản phẩm không đủ số lượng: " + product.name());
+            }
+
+            BigDecimal subtotal = product.price().multiply(
+                    BigDecimal.valueOf(requestedItem.quantity()));
+
+            totalAmount = totalAmount.add(subtotal);
+
+            OrderItem item = new OrderItem();
+            item.setProductId(requestedItem.productId());
+            item.setProductName(product.name());
+            item.setUnitPrice(product.price());
+            item.setQuantity(requestedItem.quantity());
+
+            order.getItems().add(item);
+        }
+
+        // Khớp giới hạn DECIMAL(15,2) của database.
+        if (totalAmount.compareTo(
+                new BigDecimal("9999999999999.99")) > 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Tổng tiền vượt giới hạn lưu trữ");
+        }
+
+        order.setTotalAmount(totalAmount);
+
+        Order savedOrder = repository.save(order);
+
+        return new OrderResponse(
+                savedOrder.getId(),
+                savedOrder.getTotalAmount(),
+                savedOrder.getStatus());
     }
 
     public List<Order> getAll() {
