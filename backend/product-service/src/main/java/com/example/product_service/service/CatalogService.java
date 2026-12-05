@@ -124,12 +124,18 @@ public class CatalogService {
     }
 
     private ProductResponse toProductResponse(Product product) {
-        return new ProductResponse(
-                product.getId(),
-                product.getName(),
-                product.getPrice(),
-                product.getQuantity(),
-                product.getActive());
+    return new ProductResponse(
+            product.getId(),
+            product.getName(),
+            product.getPrice(),
+            product.getQuantity(),
+            product.getActive(),
+            product.getSku(),
+            product.getCategory().getId(),
+            product.getBrand().getId(),
+            product.getDescription(),
+            product.getSpecifications()
+        );
     }
 
     public List<ProductResponse> getProducts() {

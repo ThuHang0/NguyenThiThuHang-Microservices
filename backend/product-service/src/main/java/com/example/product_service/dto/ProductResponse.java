@@ -7,5 +7,10 @@ public record ProductResponse(
         String name,
         BigDecimal price,
         Integer quantity,
-        Boolean active
+        Boolean active,
+        String sku,
+        Long categoryId,
+        Long brandId,
+        String description,
+        String specifications
 ) {}

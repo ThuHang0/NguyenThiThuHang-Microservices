@@ -1,4 +1,5 @@
 import { Link, Route, Routes } from "react-router-dom";
+import ProductManagementPage from "../pages/admin/ProductManagementPage";
 
 import ClientLayout from "../layouts/ClientLayout";
 import AdminLayout from "../layouts/AdminLayout";
@@ -21,9 +22,10 @@ export default function AppRoutes() {
         />
       </Route>
 
-      <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<DashboardPage />} />
-      </Route>
+        <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="products" element={<ProductManagementPage />} />
+        </Route>
 
       <Route
         path="*"
