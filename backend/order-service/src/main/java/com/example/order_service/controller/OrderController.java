@@ -18,7 +18,8 @@ import com.example.order_service.entity.Order;
 import com.example.order_service.service.OrderService;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
-
+import org.springframework.web.bind.annotation.PatchMapping;
+import com.example.order_service.dto.OrderStatusRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -54,8 +55,19 @@ public class OrderController {
     }
 
     @PutMapping("/{id}")
-    public Order update(@PathVariable Long id, @Valid @RequestBody Order body) {
-        return service.save(id, body);
+    public OrderResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody OrderStatusRequest body) {
+
+        return service.updateStatus(id, body.status());
+    }
+
+    @PatchMapping("/{id}/status")
+    public OrderResponse updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody OrderStatusRequest body) {
+
+        return service.updateStatus(id, body.status());
     }
 
     @DeleteMapping("/{id}")

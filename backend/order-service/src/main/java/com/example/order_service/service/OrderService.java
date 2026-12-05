@@ -155,6 +155,48 @@ public class OrderService {
         return repository.save(order);
     }
 
+    public OrderResponse updateStatus(Long id, String status) {
+        Order order = getById(id);
+        String current = order.getStatus();
+
+        // Gửi lại cùng trạng thái không làm thay đổi đơn.
+        if (current.equals(status)) {
+            return new OrderResponse(
+                    order.getId(),
+                    order.getTotalAmount(),
+                    order.getStatus());
+        }
+
+        boolean allowed = switch (current) {
+            case "PENDING" ->
+                status.equals("CONFIRMED")
+                        || status.equals("CANCELLED");
+
+            case "CONFIRMED" ->
+                status.equals("SHIPPING")
+                        || status.equals("CANCELLED");
+
+            case "SHIPPING" ->
+                status.equals("COMPLETED");
+
+            default -> false;
+        };
+
+        if (!allowed) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Không thể chuyển từ " + current + " sang " + status);
+        }
+
+        order.setStatus(status);
+        Order saved = repository.save(order);
+
+        return new OrderResponse(
+                saved.getId(),
+                saved.getTotalAmount(),
+                saved.getStatus());
+    }
+
     public void delete(Long id) {
         repository.delete(getById(id));
     }

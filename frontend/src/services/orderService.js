@@ -10,4 +10,11 @@ export const orderService = {
     const response = await orderApi.post("/orders", data);
     return response.data;
   },
+
+  updateStatus: async (id, status) => {
+    const response = await orderApi.patch(`/orders/${id}/status`, {
+      status,
+    });
+    return response.data;
+  },
 };

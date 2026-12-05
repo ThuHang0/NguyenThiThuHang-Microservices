@@ -2277,3 +2277,28 @@
     padding: 16px;
   }
 }
+.ad-status-actions {
+  padding: 20px 24px;
+  border-top: 1px solid #e1e8f1;
+}
+
+.ad-status-actions h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.ad-status-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ad-status-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ad-status-error {
+  color: #b32736;
+  font-size: 14px;
+}
