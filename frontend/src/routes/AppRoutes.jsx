@@ -1,6 +1,6 @@
 import { Link, Route, Routes } from "react-router-dom";
 import ProductManagementPage from "../pages/admin/ProductManagementPage";
-
+import ProductImageManagementPage from "../pages/admin/ProductImageManagementPage";
 import ClientLayout from "../layouts/ClientLayout";
 import AdminLayout from "../layouts/AdminLayout";
 import CatalogManagementPage from "../pages/admin/CatalogManagementPage";
@@ -25,7 +25,10 @@ export default function AppRoutes() {
             <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<DashboardPage />} />
                 <Route path="products" element={<ProductManagementPage />} />
-
+                <Route
+                    path="product-images"
+                    element={<ProductImageManagementPage />}
+                />
                 <Route
                     path="categories"
                     element={

@@ -3,17 +3,10 @@ package com.example.product_service.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-import com.example.product_service.entity.ProductImage;
+import com.example.product_service.dto.ProductImageRequest;
+import com.example.product_service.dto.ProductImageResponse;
 import com.example.product_service.service.CatalogService;
 
 import jakarta.validation.Valid;
@@ -21,6 +14,7 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/product-images")
 public class ProductImageController {
+
     private final CatalogService service;
 
     public ProductImageController(CatalogService service) {
@@ -28,23 +22,28 @@ public class ProductImageController {
     }
 
     @GetMapping
-    public List<ProductImage> all() {
+    public List<ProductImageResponse> all() {
         return service.allProductImage();
     }
 
     @GetMapping("/{id}")
-    public ProductImage get(@PathVariable Long id) {
-        return service.getProductImage(id);
+    public ProductImageResponse get(@PathVariable Long id) {
+        return service.getProductImageDetail(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ProductImage create(@Valid @RequestBody ProductImage body) {
+    public ProductImageResponse create(
+            @Valid @RequestBody ProductImageRequest body) {
+
         return service.saveProductImage(null, body);
     }
 
     @PutMapping("/{id}")
-    public ProductImage update(@PathVariable Long id, @Valid @RequestBody ProductImage body) {
+    public ProductImageResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody ProductImageRequest body) {
+
         return service.saveProductImage(id, body);
     }
 

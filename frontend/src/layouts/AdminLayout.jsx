@@ -72,6 +72,16 @@ export default function AdminLayout() {
                         <AdminIcon name="store" />
                         <span>Thương hiệu</span>
                     </Link>
+
+                    <Link
+                        to="/admin/product-images"
+                        className={pathname === "/admin/product-images" ? "is-active" : ""}
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        <AdminIcon name="phone" />
+                        <span>Ảnh sản phẩm</span>
+                    </Link>
+
                 </nav>
 
                 <div className="ad-sidebar-bottom">

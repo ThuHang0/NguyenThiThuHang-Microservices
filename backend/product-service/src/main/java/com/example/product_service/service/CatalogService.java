@@ -18,6 +18,8 @@ import com.example.product_service.exception.ResourceNotFoundException;
 import com.example.product_service.repository.BrandRepository;
 import com.example.product_service.repository.ProductImageRepository;
 import com.example.product_service.repository.ProductRepository;
+import com.example.product_service.dto.ProductImageRequest;
+import com.example.product_service.dto.ProductImageResponse;
 
 @Service
 @Transactional
@@ -117,24 +119,48 @@ public class CatalogService {
         products.delete(p);
     }
 
-    public List<ProductImage> allProductImage() {
-        return images.findAll();
+    private ProductImageResponse toProductImageResponse(ProductImage image) {
+        return new ProductImageResponse(
+                image.getId(),
+                image.getProduct().getId(),
+                image.getProduct().getName(),
+                image.getImageUrl(),
+                image.getAltText(),
+                image.getSortOrder());
+    }
+
+    public List<ProductImageResponse> allProductImage() {
+        return images.findAll()
+                .stream()
+                .map(this::toProductImageResponse)
+                .toList();
     }
 
     public ProductImage getProductImage(Long id) {
-        return images.findById(id).orElseThrow(() -> missing("hình ảnh", id));
+        return images.findById(id)
+                .orElseThrow(() -> missing("hình ảnh", id));
     }
 
-    public ProductImage saveProductImage(Long id, ProductImage input) {
-        if (input.getProduct().getId() == null)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần product.id");
-        Product p = getProduct(input.getProduct().getId());
-        ProductImage image = id == null ? new ProductImage() : getProductImage(id);
-        image.setProduct(p);
-        image.setImageUrl(input.getImageUrl());
-        image.setAltText(input.getAltText());
-        image.setSortOrder(input.getSortOrder());
-        return images.save(image);
+    public ProductImageResponse getProductImageDetail(Long id) {
+        return toProductImageResponse(getProductImage(id));
+    }
+
+    public ProductImageResponse saveProductImage(
+            Long id,
+            ProductImageRequest input) {
+
+        Product product = getProduct(input.productId());
+
+        ProductImage image = id == null
+                ? new ProductImage()
+                : getProductImage(id);
+
+        image.setProduct(product);
+        image.setImageUrl(input.imageUrl().trim());
+        image.setAltText(input.altText());
+        image.setSortOrder(input.sortOrder());
+
+        return toProductImageResponse(images.save(image));
     }
 
     public void deleteProductImage(Long id) {
