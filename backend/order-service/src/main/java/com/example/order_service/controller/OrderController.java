@@ -12,9 +12,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
+import com.example.order_service.dto.OrderDetailResponse;
 import com.example.order_service.dto.ProductResponse;
-import com.example.order_service.entity.Order;
+
 import com.example.order_service.service.OrderService;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
@@ -32,7 +32,7 @@ public class OrderController {
     }
 
     @GetMapping
-    public List<Order> all() {
+    public List<OrderDetailResponse> all() {
         return service.getAll();
     }
 
@@ -42,8 +42,8 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    public Order get(@PathVariable Long id) {
-        return service.getById(id);
+    public OrderDetailResponse get(@PathVariable Long id) {
+        return service.getDetail(id);
     }
 
     @PostMapping

@@ -1,7 +1,9 @@
 package com.example.order_service.service;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -9,16 +11,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.order_service.client.ProductClient;
+import com.example.order_service.dto.OrderDetailResponse;
+import com.example.order_service.dto.OrderItemRequest;
+import com.example.order_service.dto.OrderItemResponse;
+import com.example.order_service.dto.OrderRequest;
+import com.example.order_service.dto.OrderResponse;
 import com.example.order_service.dto.ProductResponse;
 import com.example.order_service.entity.Order;
 import com.example.order_service.entity.OrderItem;
 import com.example.order_service.repository.OrderRepository;
-import java.util.HashSet;
-import java.util.Set;
-
-import com.example.order_service.dto.OrderItemRequest;
-import com.example.order_service.dto.OrderRequest;
-import com.example.order_service.dto.OrderResponse;
 
 @Service
 @Transactional
@@ -117,8 +118,43 @@ public class OrderService {
                 savedOrder.getStatus());
     }
 
-    public List<Order> getAll() {
-        return repository.findAll();
+    private OrderItemResponse toItemResponse(OrderItem item) {
+        return new OrderItemResponse(
+                item.getId(),
+                item.getProductId(),
+                item.getProductName(),
+                item.getUnitPrice(),
+                item.getQuantity(),
+                item.getSubtotal());
+    }
+
+    private OrderDetailResponse toDetailResponse(Order order) {
+        List<OrderItemResponse> items = order.getItems()
+                .stream()
+                .map(this::toItemResponse)
+                .toList();
+
+        return new OrderDetailResponse(
+                order.getId(),
+                order.getCustomerName(),
+                order.getPhone(),
+                order.getAddress(),
+                order.getNote(),
+                order.getStatus(),
+                order.getCreatedAt(),
+                order.getTotalAmount(),
+                items);
+    }
+
+    public List<OrderDetailResponse> getAll() {
+        return repository.findAll()
+                .stream()
+                .map(this::toDetailResponse)
+                .toList();
+    }
+
+    public OrderDetailResponse getDetail(Long id) {
+        return toDetailResponse(getById(id));
     }
 
     public ProductResponse getProduct(Long productId) {
