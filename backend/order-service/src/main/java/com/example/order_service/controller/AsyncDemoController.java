@@ -4,16 +4,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.order_service.service.EmailService;
+import com.example.order_service.messaging.EmailProducer;
 
 @RestController
 @RequestMapping("/api/demo")
 public class AsyncDemoController {
 
-    private final EmailService emailService;
+    private final EmailProducer emailProducer;
 
-    public AsyncDemoController(EmailService emailService) {
-        this.emailService = emailService;
+    public AsyncDemoController(EmailProducer emailProducer) {
+        this.emailProducer = emailProducer;
     }
 
     @PostMapping("/order")
@@ -28,7 +28,9 @@ public class AsyncDemoController {
 
         System.out.println("Lưu đơn hàng thành công");
 
-        emailService.sendEmail();
+        // emailService.sendEmail();
+
+        emailProducer.sendMessage("Gửi Email xác nhận đơn hàng");
 
         System.out.println("Trả Response cho Client");
 
