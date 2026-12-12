@@ -57,4 +57,3 @@ Giữ cả ba terminal đang chạy. Mở [cửa hàng](http://localhost:5173/pr
 - Chạy `.\mvnw.cmd test` trong từng backend (test dùng H2); chạy `npm run build` trong `frontend`.
 - Chuẩn bị khoảng 5–20 bản ghi cho mỗi bảng cần thiết, tùy đặc điểm dữ liệu; kiểm tra nghiệp vụ trên giao diện và API.
 
-Commit và Push cùng lúc sau khi hoàn thành, kiểm tra từng giai đoạn hoặc chức năng.
