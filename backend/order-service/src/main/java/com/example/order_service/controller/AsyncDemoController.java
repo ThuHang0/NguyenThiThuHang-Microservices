@@ -1,10 +1,11 @@
 package com.example.order_service.controller;
 
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import com.example.order_service.dto.EmailMessage;
 import com.example.order_service.messaging.EmailProducer;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/demo")
@@ -17,7 +18,10 @@ public class AsyncDemoController {
     }
 
     @PostMapping("/order")
-    public String createOrder() throws InterruptedException {
+    public String createOrder(
+            @Valid @RequestBody EmailMessage message)
+            throws InterruptedException {
+
         System.out.println("Bắt đầu đặt hàng");
 
         System.out.println(
@@ -26,14 +30,14 @@ public class AsyncDemoController {
 
         Thread.sleep(1000);
 
-        System.out.println("Lưu đơn hàng thành công");
+        System.out.println("Mô phỏng lưu đơn hàng thành công");
 
         // emailService.sendEmail();
 
-        emailProducer.sendMessage("Gửi Email xác nhận đơn hàng");
+        emailProducer.sendMessage(message);
 
         System.out.println("Trả Response cho Client");
 
-        return "Đặt hàng thành công";
+        return "Đã gửi yêu cầu mô phỏng email vào RabbitMQ";
     }
 }

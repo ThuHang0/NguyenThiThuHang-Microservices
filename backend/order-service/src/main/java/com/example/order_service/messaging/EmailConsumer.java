@@ -4,6 +4,7 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
 import com.example.order_service.config.RabbitMQConfig;
+import com.example.order_service.dto.EmailMessage;
 import com.example.order_service.service.EmailService;
 
 @Component
@@ -15,18 +16,21 @@ public class EmailConsumer {
         this.emailService = emailService;
     }
 
-    @RabbitListener(queues = RabbitMQConfig.QUEUE_NAME)
-    public void receiveMessage(String message)
+    @RabbitListener(
+            queues = RabbitMQConfig.QUEUE_NAME,
+            messageConverter = "jsonMessageConverter"
+    )
+    public void receiveMessage(EmailMessage message)
             throws InterruptedException {
 
         System.out.println(
-                "Consumer - Nhận Message: " + message
+                "Consumer - Nhận JSON, orderId: " + message.orderId()
         );
 
         System.out.println(
                 "Consumer Thread: " + Thread.currentThread().getName()
         );
 
-        emailService.sendEmail();
+        emailService.sendEmail(message);
     }
 }
