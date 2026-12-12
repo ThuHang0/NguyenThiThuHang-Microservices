@@ -1,43 +1,353 @@
 package com.example.order_service;
-import java.net.URI;
-import java.net.http.*;
+
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+
+import com.sun.net.httpserver.HttpServer;
+
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
+)
 class OrderApiTests {
-    @LocalServerPort int port;
-    final HttpClient client=HttpClient.newHttpClient();
-    final JsonMapper json=new JsonMapper();
-    HttpResponse<String> call(String method,String path,String body) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/orders"+path))
-            .header("Content-Type","application/json").method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+
+    private static final HttpServer PRODUCT_STUB = startProductStub();
+
+    @LocalServerPort
+    private int port;
+
+    private final HttpClient client = HttpClient.newHttpClient();
+    private final JsonMapper json = new JsonMapper();
+
+    private static HttpServer startProductStub() {
+        try {
+            HttpServer server = HttpServer.create(
+                    new InetSocketAddress("127.0.0.1", 0),
+                    0
+            );
+
+            server.createContext("/api/products/", exchange -> {
+                String path = exchange.getRequestURI().getPath();
+
+                int status;
+                String body;
+
+                switch (path) {
+                    case "/api/products/1" -> {
+                        status = 200;
+                        body = """
+                                {
+                                  "id": 1,
+                                  "name": "Điện thoại A",
+                                  "price": 100.10,
+                                  "quantity": 10,
+                                  "active": true
+                                }
+                                """;
+                    }
+
+                    case "/api/products/2" -> {
+                        status = 200;
+                        body = """
+                                {
+                                  "id": 2,
+                                  "name": "Điện thoại B",
+                                  "price": 20.25,
+                                  "quantity": 10,
+                                  "active": true
+                                }
+                                """;
+                    }
+
+                    case "/api/products/500" -> {
+                        status = 500;
+                        body = """
+                                {"message":"Lỗi Product Service giả"}
+                                """;
+                    }
+
+                    default -> {
+                        status = 404;
+                        body = """
+                                {"message":"Không tìm thấy sản phẩm"}
+                                """;
+                    }
+                }
+
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+
+                exchange.getResponseHeaders().set(
+                        "Content-Type",
+                        "application/json; charset=UTF-8"
+                );
+
+                exchange.sendResponseHeaders(status, bytes.length);
+
+                try (var output = exchange.getResponseBody()) {
+                    output.write(bytes);
+                }
+            });
+
+            server.start();
+            return server;
+
+        } catch (IOException ex) {
+            throw new IllegalStateException(
+                    "Không khởi động được Product Service giả",
+                    ex
+            );
+        }
     }
-    @Test void orderAggregateCrudAndExactTotals() throws Exception {
-        String input="""
-            {"customerName":"Khách test","phone":"0901234567","address":"123 Nguyễn Trãi",
-             "status":"PENDING","items":[{"productId":1,"productName":"Điện thoại A","unitPrice":100.10,"quantity":3},
-             {"productId":2,"productName":"Điện thoại B","unitPrice":20.25,"quantity":2}]}
-            """;
-        var created=call("POST","",input);assertEquals(201,created.statusCode(),created.body());
-        var body=json.readTree(created.body());long id=body.get("id").asLong();
-        assertEquals(0,new BigDecimal("340.80").compareTo(body.get("totalAmount").decimalValue()));
-        assertEquals(2,body.get("items").size());
-        assertEquals(200,call("GET","",null).statusCode());
-        assertEquals(200,call("GET","/"+id,null).statusCode());
-        var updated=call("PUT","/"+id,input.replace("PENDING","CONFIRMED").replace("\"quantity\":3","\"quantity\":1"));
-        assertEquals(200,updated.statusCode(),updated.body());
-        assertEquals(0,new BigDecimal("140.60").compareTo(json.readTree(updated.body()).get("totalAmount").decimalValue()));
-        assertEquals(2,json.readTree(call("GET","/"+id,null).body()).get("items").size());
-        assertEquals(400,call("POST","",input.replace("\"quantity\":3","\"quantity\":0")).statusCode());
-        assertEquals(400,call("POST","",input.replace("PENDING","BAD_STATUS")).statusCode());
-        assertEquals(400,call("POST","",input.replace("0901234567","abc")).statusCode());
-        assertEquals(400,call("POST","",input.replace("100.10","9999999999999.99")).statusCode());
-        assertEquals(204,call("DELETE","/"+id,null).statusCode());
-        assertEquals(404,call("GET","/"+id,null).statusCode());
+
+    @DynamicPropertySource
+    static void configureProductUrl(DynamicPropertyRegistry registry) {
+        registry.add(
+                "services.product.url",
+                () -> "http://127.0.0.1:"
+                        + PRODUCT_STUB.getAddress().getPort()
+        );
+    }
+
+    @AfterAll
+    static void stopProductStub() {
+        PRODUCT_STUB.stop(0);
+    }
+
+    private HttpResponse<String> call(
+            String method,
+            String path,
+            String body) throws Exception {
+
+        HttpRequest request = HttpRequest.newBuilder(
+                        URI.create(
+                                "http://localhost:"
+                                        + port
+                                        + "/api/orders"
+                                        + path
+                        )
+                )
+                .header("Content-Type", "application/json")
+                .method(
+                        method,
+                        body == null
+                                ? HttpRequest.BodyPublishers.noBody()
+                                : HttpRequest.BodyPublishers.ofString(body)
+                )
+                .build();
+
+        return client.send(
+                request,
+                HttpResponse.BodyHandlers.ofString()
+        );
+    }
+
+    @Test
+    void createOrderAndManageStatus() throws Exception {
+        String input = """
+                {
+                  "customerName": "Khách kiểm thử",
+                  "phone": "0901234567",
+                  "address": "123 Nguyễn Trãi",
+                  "items": [
+                    {"productId": 1, "quantity": 3},
+                    {"productId": 2, "quantity": 2}
+                  ]
+                }
+                """;
+
+        // 100.10 × 3 + 20.25 × 2 = 340.80
+        var created = call("POST", "", input);
+
+        assertEquals(201, created.statusCode(), created.body());
+
+        var createdBody = json.readTree(created.body());
+        long id = createdBody.get("id").asLong();
+
+        assertEquals(
+                0,
+                new BigDecimal("340.80").compareTo(
+                        createdBody.get("totalAmount").decimalValue()
+                )
+        );
+
+        assertEquals(
+                "PENDING",
+                createdBody.get("status").asText()
+        );
+
+        // Kiểm tra DTO chi tiết và giá lấy từ Product Service.
+        var detail = call("GET", "/" + id, null);
+
+        assertEquals(200, detail.statusCode(), detail.body());
+
+        var detailBody = json.readTree(detail.body());
+
+        assertEquals(
+                "Khách kiểm thử",
+                detailBody.get("customerName").asText()
+        );
+
+        assertEquals(2, detailBody.get("items").size());
+
+        var firstItem = detailBody.get("items").get(0);
+
+        assertEquals("Điện thoại A", firstItem.get("productName").asText());
+
+        assertEquals(
+                0,
+                new BigDecimal("100.10").compareTo(
+                        firstItem.get("unitPrice").decimalValue()
+                )
+        );
+
+        assertEquals(
+                0,
+                new BigDecimal("300.30").compareTo(
+                        firstItem.get("subtotal").decimalValue()
+                )
+        );
+
+        assertEquals(200, call("GET", "", null).statusCode());
+
+        // Chưa xác nhận thì không được chuyển thẳng sang hoàn thành.
+        assertEquals(
+                400,
+                call(
+                        "PATCH",
+                        "/" + id + "/status",
+                        "{\"status\":\"COMPLETED\"}"
+                ).statusCode()
+        );
+
+        var confirmed = call(
+                "PATCH",
+                "/" + id + "/status",
+                "{\"status\":\"CONFIRMED\"}"
+        );
+
+        assertEquals(200, confirmed.statusCode(), confirmed.body());
+
+        assertEquals(
+                "CONFIRMED",
+                json.readTree(confirmed.body()).get("status").asText()
+        );
+
+        // PUT cũng phải tuân theo quy tắc chuyển trạng thái.
+        assertEquals(
+                400,
+                call(
+                        "PUT",
+                        "/" + id,
+                        "{\"status\":\"PENDING\"}"
+                ).statusCode()
+        );
+
+        assertEquals(
+                200,
+                call(
+                        "PATCH",
+                        "/" + id + "/status",
+                        "{\"status\":\"SHIPPING\"}"
+                ).statusCode()
+        );
+
+        assertEquals(
+                200,
+                call(
+                        "PATCH",
+                        "/" + id + "/status",
+                        "{\"status\":\"COMPLETED\"}"
+                ).statusCode()
+        );
+
+        assertEquals(
+                400,
+                call(
+                        "PATCH",
+                        "/" + id + "/status",
+                        "{\"status\":\"CANCELLED\"}"
+                ).statusCode()
+        );
+
+        // Dữ liệu đầu vào không hợp lệ.
+        assertEquals(
+                400,
+                call(
+                        "POST",
+                        "",
+                        input.replace("\"quantity\": 3", "\"quantity\": 0")
+                ).statusCode()
+        );
+
+        assertEquals(
+                400,
+                call(
+                        "POST",
+                        "",
+                        input.replace("0901234567", "abc")
+                ).statusCode()
+        );
+
+        // Số lượng lớn hơn tồn kho.
+        assertEquals(
+                400,
+                call(
+                        "POST",
+                        "",
+                        input.replace("\"quantity\": 3", "\"quantity\": 11")
+                ).statusCode()
+        );
+
+        // Sản phẩm không tồn tại.
+        assertEquals(
+                404,
+                call(
+                        "POST",
+                        "",
+                        input.replace("\"productId\": 1", "\"productId\": 999")
+                ).statusCode()
+        );
+
+        // Product Service trả lỗi bất ngờ.
+        assertEquals(
+                502,
+                call(
+                        "POST",
+                        "",
+                        input.replace("\"productId\": 1", "\"productId\": 500")
+                ).statusCode()
+        );
+
+        // Các yêu cầu thất bại không được tạo thêm đơn.
+        var allOrders = call("GET", "", null);
+        assertEquals(200, allOrders.statusCode(), allOrders.body());
+        assertEquals(1, json.readTree(allOrders.body()).size());
+
+        assertEquals(
+                204,
+                call("DELETE", "/" + id, null).statusCode()
+        );
+
+        assertEquals(
+                404,
+                call("GET", "/" + id, null).statusCode()
+        );
     }
 }
