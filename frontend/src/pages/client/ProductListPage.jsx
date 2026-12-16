@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { productService } from "../../services/productService";
+import { productImageService } from "../../services/productImageService";
 import { orderService } from "../../services/orderService";
 import { readCart, saveCart } from "../../services/cartService";
 import ProductCard from "../../components/ProductCard";
@@ -17,6 +18,9 @@ function cartDetails(cart, products) {
 
 export default function ProductListPage() {
   const [products, setProducts] = useState([]);
+  const [images, setImages] = useState([]);
+  const [imagesLoading, setImagesLoading] = useState(true);
+  const [imageError, setImageError] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reload, setReload] = useState(0);
@@ -36,10 +40,35 @@ export default function ProductListPage() {
     }).catch(err => {
       if (!cancelled) setLoadError(err.response?.data?.message || "Không tải được sản phẩm. Hãy kiểm tra Product Service.");
     }).finally(() => { if (!cancelled) setLoading(false); });
+    productImageService.getAll().then(data => {
+      if (!cancelled) setImages(data);
+    }).catch(() => {
+      if (!cancelled) setImageError("Chưa tải được ảnh sản phẩm. Bạn vẫn có thể chọn và đặt hàng.");
+    }).finally(() => { if (!cancelled) setImagesLoading(false); });
     return () => { cancelled = true; };
   }, [reload]);
-  const items = cartDetails(cart, products);
+  const imagesByProduct = useMemo(() => {
+    const grouped = new Map();
+    const sorted = [...images].sort((a, b) =>
+      (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id);
+    for (const image of sorted) {
+      if (!grouped.has(image.productId)) grouped.set(image.productId, []);
+      grouped.get(image.productId).push(image);
+    }
+    return grouped;
+  }, [images]);
+  const items = cartDetails(cart, products).map(item => ({
+    ...item, images: imagesByProduct.get(item.productId) || [],
+  }));
   const visible = products.filter(product => product.active && product.name.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi")));
+
+  function reloadCatalog() {
+    setLoading(true);
+    setImagesLoading(true);
+    setLoadError("");
+    setImageError("");
+    setReload(value => value + 1);
+  }
 
   function addProduct(product, quantity) {
     const existing = cart.find(item => item.productId === product.id);
@@ -105,9 +134,11 @@ export default function ProductListPage() {
       <section aria-labelledby="products-title"><div className="shop-section-heading"><h2 id="products-title">Danh sách điện thoại</h2><span>{visible.length} sản phẩm</span></div>
         <label className="shop-search">Tìm điện thoại<input type="search" value={query} placeholder="Nhập tên điện thoại…" onChange={event => setQuery(event.target.value)} /></label>
         {loading && <p role="status">Đang tải sản phẩm...</p>}
-        {loadError && <div className="shop-alert" role="alert">{loadError} <button type="button" onClick={() => { setLoading(true); setLoadError(""); setReload(value => value + 1); }}>Thử lại</button></div>}
+        {loadError && <div className="shop-alert" role="alert">{loadError} <button type="button" onClick={reloadCatalog}>Thử lại</button></div>}
+        {imagesLoading && !loading && <p className="shop-muted" role="status">Đang tải ảnh sản phẩm...</p>}
+        {imageError && <p className="shop-muted" role="status">{imageError} <button className="shop-text-button" type="button" disabled={submitting} onClick={reloadCatalog}>Tải lại ảnh</button></p>}
         {!loading && !loadError && !visible.length && <p>Không có sản phẩm phù hợp.</p>}
-        <div className="shop-product-grid">{visible.map(product => <ProductCard key={product.id} product={product} onAdd={addProduct} disabled={submitting || loading || !!loadError} />)}</div>
+        <div className="shop-product-grid">{visible.map(product => <ProductCard key={product.id} product={product} images={imagesByProduct.get(product.id)} onAdd={addProduct} disabled={submitting || loading || !!loadError} />)}</div>
         <p className="shop-notice" role="status">{notice}</p>
       </section>
       <div id="checkout" className="shop-checkout">

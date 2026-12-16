@@ -1,11 +1,12 @@
 import { useState } from "react";
+import ProductImage from "./ProductImage";
 export const formatMoney = value => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
-export default function ProductCard({ product, onAdd, disabled }) {
+export default function ProductCard({ product, images, onAdd, disabled }) {
   const [quantity, setQuantity] = useState("1");
   const max = Math.min(product.quantity, 1000);
   const valid = Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= max;
   return <article className="shop-product">
-    <div className="shop-phone-art" aria-hidden="true"><span /></div>
+    <ProductImage images={images} name={product.name} />
     <span className="shop-tag">{max > 0 ? "Đang kinh doanh" : "Tạm hết hàng"}</span>
     <h3>{product.name}</h3><p className="shop-price">{formatMoney(product.price)}</p>
     <p className="shop-muted">Còn {product.quantity} sản phẩm</p>
