@@ -6,7 +6,7 @@ Sinh viên: Nguyễn Thị Thu Hằng. MSSV: 2124110115.
 
 Chốt **4 Business Microservices** cho giai đoạn 1: Product, Order, Customer và Inventory. Frontend React và RabbitMQ là thành phần giao diện/hạ tầng, không tính vào 4 service nghiệp vụ.
 
-Đây là **kiến trúc đích đã chốt**, chưa phải toàn bộ chức năng đã triển khai. Hiện Product và Order đang chạy theo Lab 04; Customer và Inventory sẽ được xây dựng ở phần B–C. Tồn kho và Consumer hiện còn nằm trong Product cho đến khi hoàn tất chuyển đổi có kiểm tra.
+Đây là **kiến trúc đích đã chốt**, chưa phải toàn bộ chức năng đã triển khai. Product và Order đã có từ Lab 04; Customer đã triển khai CRUD khách/địa chỉ ở phần B. Inventory và tích hợp liên service tiếp tục ở phần B–C. Tồn kho và Consumer hiện còn nằm trong Product cho đến khi hoàn tất chuyển đổi có kiểm tra.
 
 | Service / thư mục backend | Port chốt | Database riêng | Trách nhiệm đích |
 |---|---:|---|---|
@@ -114,11 +114,11 @@ Xử lý lặp dựa trên mã đơn và thao tác; kiểm tra nội dung với 
 backend/
   product-service/    # đang có
   order-service/      # đang có
-  customer-service/   # sẽ tạo ở phần B
+  customer-service/   # đã có CRUD ở phần B
   inventory-service/  # sẽ tạo ở phần B
 frontend/             # một dự án React cho Client và Admin
 docs/                 # kiến trúc và báo cáo Word
-database/             # tạo khi có SQL khởi tạo/xuất dữ liệu ở phần B
+database/             # customer_db.sql: schema và dữ liệu mẫu phần B
 ```
 
 Mỗi service dùng các package theo nhu cầu: `controller`, `service`, `repository`, `entity`, `dto`, `exception`, `config`; `client` và `messaging` chỉ thêm ở nơi có sử dụng. Dùng cùng quy ước package `com.example.<service>_service` như hai service hiện có.
@@ -139,4 +139,4 @@ Thứ tự triển khai sau phần A:
 - Đã bỏ README mẫu React/Vite, App.css và hai SVG mẫu không còn được import. Đã bỏ `OrderService.save(Long, Order)` và `CatalogService.allProduct()` không còn được controller hoặc test gọi; API hiện có tiếp tục dùng DTO và quy tắc cập nhật trạng thái.
 - Thông tin người dùng giả lập sẽ tập trung trong `frontend/src/services/authService.js` khi làm giao diện. Chưa triển khai Auth Service, JWT, Spring Security hoặc Eureka ở giai đoạn này. Mobile tùy chọn; Scheduler thông báo là phần khuyến khích.
 
-Phần A hoàn thành ở mức chốt thiết kế và kế hoạch. Số lượng service chạy thực tế vẫn là 2 cho đến khi triển khai phần B–C.
+Phần A hoàn thành ở mức chốt thiết kế và kế hoạch. Sau bước Customer ở phần B, có 3 service có thể chạy; Inventory chưa triển khai. Word V2 lưu mốc thiết kế phần A. Customer trả `active` để Order kiểm tra khi tích hợp; DELETE khách là ngừng hoạt động, không xóa mã tham chiếu. Chi tiết API/cách chạy ở README gốc.
