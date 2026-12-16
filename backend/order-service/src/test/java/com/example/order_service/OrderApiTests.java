@@ -10,7 +10,10 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 
 import com.sun.net.httpserver.HttpServer;
+import com.example.order_service.config.StockRabbitMQConfig;
+import com.example.order_service.dto.StockDeductionMessage;
 
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
@@ -18,10 +21,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
@@ -32,6 +40,9 @@ class OrderApiTests {
 
     @LocalServerPort
     private int port;
+
+    @MockitoBean
+    private RabbitTemplate rabbitTemplate;
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final JsonMapper json = new JsonMapper();
@@ -339,6 +350,16 @@ class OrderApiTests {
         var allOrders = call("GET", "", null);
         assertEquals(200, allOrders.statusCode(), allOrders.body());
         assertEquals(1, json.readTree(allOrders.body()).size());
+
+        // Chỉ đơn hợp lệ phát message, chứa đúng dữ liệu đã lưu.
+        var stockMessage = ArgumentCaptor.forClass(StockDeductionMessage.class);
+        verify(rabbitTemplate, times(1)).convertAndSend(
+                eq(StockRabbitMQConfig.STOCK_EXCHANGE),
+                eq(StockRabbitMQConfig.STOCK_ROUTING_KEY), stockMessage.capture());
+        assertEquals(id, stockMessage.getValue().orderId());
+        assertEquals(java.util.List.of(
+                new StockDeductionMessage.Item(1L, 3),
+                new StockDeductionMessage.Item(2L, 2)), stockMessage.getValue().items());
 
         assertEquals(
                 204,

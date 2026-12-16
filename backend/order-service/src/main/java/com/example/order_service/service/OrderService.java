@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import com.example.order_service.dto.OrderItemResponse;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
 import com.example.order_service.dto.ProductResponse;
+import com.example.order_service.dto.StockDeductionMessage;
 import com.example.order_service.entity.Order;
 import com.example.order_service.entity.OrderItem;
 import com.example.order_service.repository.OrderRepository;
@@ -26,13 +28,16 @@ import com.example.order_service.repository.OrderRepository;
 public class OrderService {
     private final OrderRepository repository;
     private final ProductClient productClient;
+    private final ApplicationEventPublisher events;
 
     public OrderService(
             OrderRepository repository,
-            ProductClient productClient) {
+            ProductClient productClient,
+            ApplicationEventPublisher events) {
 
         this.repository = repository;
         this.productClient = productClient;
+        this.events = events;
     }
 
     @Transactional
@@ -111,6 +116,13 @@ public class OrderService {
         order.setTotalAmount(totalAmount);
 
         Order savedOrder = repository.save(order);
+
+        // DTO độc lập với Entity; StockProducer chỉ gửi sau khi transaction commit.
+        var stockItems = savedOrder.getItems().stream()
+                .map(item -> new StockDeductionMessage.Item(
+                        item.getProductId(), item.getQuantity()))
+                .toList();
+        events.publishEvent(new StockDeductionMessage(savedOrder.getId(), stockItems));
 
         return new OrderResponse(
                 savedOrder.getId(),
