@@ -9,6 +9,7 @@ Sinh viên: Nguyễn Thị Thu Hằng. Đề tài: Website bán điện thoại 
 | `backend/product-service` | Spring Boot, MySQL `product_db`; sản phẩm và tồn kho | 8081 |
 | `backend/order-service` | Spring Boot, SQL Server `order_db`; đơn hàng và chi tiết đơn | 8082 |
 | `backend/customer-service` | Spring Boot, MySQL `customer_db`; khách hàng và địa chỉ | 8083 |
+| `backend/inventory-service` | Spring Boot, MySQL `inventory_db`; API kho và giữ/trừ/hoàn hàng | 8084 |
 | `frontend` | ReactJS, Vite, Axios; Client và Admin | 5173 |
 | RabbitMQ | Cài trực tiếp trên Windows cùng Erlang/OTP | 5672; quản trị 15672 |
 
@@ -83,7 +84,7 @@ Kiến trúc đích gồm 4 Business Microservices:
 | Customer | 8083 | MySQL `customer_db` |
 | Inventory | 8084 | MySQL `inventory_db` |
 
-Product và Order đã có từ Lab 04; Customer đã triển khai CRUD ở phần B. Inventory chưa triển khai. Inventory sẽ là nguồn tồn kho duy nhất, tiếp nhận phần giữ/trừ/hoàn kho đang ở Product. Hai quy trình chốt là đặt hàng và hủy đơn, kết hợp RestClient với RabbitMQ.
+Product và Order đã có từ Lab 04; Customer đã triển khai CRUD ở phần B. Inventory đã triển khai API kho ở phần B; việc bàn giao Consumer và dữ liệu từ Product thực hiện tiếp ở phần C. Sau bàn giao, Inventory là nguồn tồn kho duy nhất. Hai quy trình chốt là đặt hàng và hủy đơn, kết hợp RestClient với RabbitMQ.
 
 Chi tiết: [kiến trúc, sơ đồ và kế hoạch chuyển đổi](docs/architecture.md). Báo cáo Word: [NguyenThiThuHang_MS_V2.docx](docs/NguyenThiThuHang_MS_V2.docx).
 
@@ -125,3 +126,47 @@ Body POST/PUT địa chỉ (dùng `id` khách vừa tạo):
 HTTP: thêm `201`, đọc/sửa `200`, xóa `204`; sai dữ liệu `400`, không tìm thấy/sai chủ địa chỉ `404`, trùng điện thoại/email hoặc khách ngừng hoạt động `409`. Email không bắt buộc; điện thoại gồm 10 chữ số, bắt đầu bằng 0. GET khách vẫn trả khách ngừng hoạt động với `active=false` để Order kiểm tra khi tích hợp.
 
 Kiểm thử: chạy `.\mvnw.cmd test` trong Customer Service (H2 độc lập, không sửa dữ liệu MySQL). Kiểm tra CRUD, trùng dữ liệu, chuẩn hóa, lọc/phân trang, quyền sở hữu địa chỉ, khách ngừng hoạt động, hai yêu cầu tạo trùng đồng thời và CORS.
+
+## Lab 05 – Inventory Service (phần B, bước 2)
+
+**Trạng thái:** đã có database/API Inventory ở **8084**; chưa chuyển Consumer, dữ liệu kho cũ hoặc luồng Order/Frontend. Bài đang chạy vẫn dùng kho ở Product. Không dùng hai bản tồn làm nguồn vận hành cùng lúc. Inventory bước này chưa khai báo Consumer/Queue nên không tranh message với Product; RabbitMQ và sự kiện kết quả làm ở bước bàn giao phần C.
+
+- `onHand`: tồn thực tế; `reserved`: đang giữ; `available = onHand - reserved`. Database ràng buộc `0 <= reserved <= onHand`.
+- CRUD kho, lọc `productIds` (tối đa 100 mã), `active`, `lowStock` (khả dụng <= 5) và phân trang từ 0, size 1–100.
+- Khi thêm dòng kho, RestClient xác minh mã tại Product; không truy cập `product_db`. Timeout/lỗi Product trả 503; không tìm thấy 404; response thiếu/sai trường bắt buộc 502. Không sao chép số lượng từ Product tự động.
+- Giữ nhiều sản phẩm trong một transaction, khóa theo mã tăng dần để chống bán vượt tồn; dùng mã đơn và snapshot chi tiết để chống lặp. Trùng mã đơn với nội dung khác trả 409.
+- Trừ chỉ thực hiện với đơn đã giữ; giải phóng giữ không tăng tồn thực tế. Hoàn hàng đã trừ đúng một lần. Hủy đến trước lưu RELEASED để chặn giữ/trừ muộn. Dòng kho ngừng hoạt động không nhận giữ mới nhưng vẫn xử lý trừ/hoàn của đơn đã giữ.
+- `PUT` sửa **tổng tồn thực tế**, không phải lượng cộng thêm; không được giảm dưới `reserved`. `DELETE` là ngừng hoạt động, giữ dữ liệu và lịch sử.
+
+Chạy SQL [database/inventory_db.sql](database/inventory_db.sql) trong phpMyAdmin (có thể chạy lại; không xóa/ghi đè dữ liệu). Dữ liệu mẫu được tạo qua API trong [collection Postman](docs/InventoryService.postman_collection.json) để kiểm tra mã sản phẩm, không chèn mã sản phẩm giả bằng SQL.
+
+```powershell
+cd D:\LTW3\NguyenThiThuHang-Microservices\backend\inventory-service
+# Chỉ lần đầu, nếu chưa có .env:
+Copy-Item .env.example .env
+.\mvnw.cmd spring-boot:run
+```
+
+MySQL XAMPP mặc định root/mật khẩu trống; có thể đổi `INVENTORY_MYSQL_*` và `PRODUCT_SERVICE_URL` trong `.env`. Product cần chạy khi thêm dòng kho. Đọc/sửa kho và xử lý giữ hàng dùng database Inventory, không cần RabbitMQ; khi nối Order, Order sẽ kiểm tra trạng thái sản phẩm/khách bằng RestClient trước khi gọi giữ hàng.
+
+| Method | URL dưới `http://localhost:8084` | Chức năng |
+|---|---|---|
+| GET | `/api/stock-items?productIds=1,2&active=true&page=0&size=10` | Danh sách kho dạng `content`, thông tin phân trang |
+| POST | `/api/stock-items` | Tạo dòng kho: `{"productId":1,"onHand":20,"active":true}` |
+| GET / PUT / DELETE | `/api/stock-items/{productId}` | Xem / sửa (`{"onHand":20,"active":true}`) / ngừng hoạt động |
+| POST | `/api/stock-reservations` | Giữ hàng, mới 201; gửi lại cùng nội dung 200 |
+| GET | `/api/stock-reservations/{orderId}` | Tra cứu RESERVED / DEDUCTED / RELEASED |
+| POST | `/api/stock-reservations/{orderId}/deduct` | Chuyển lượng đã giữ sang đã trừ |
+| POST | `/api/stock-reservations/{orderId}/release` | Giải phóng/hoàn hoặc ghi dấu hủy đến trước |
+
+Body giữ hàng (mã sản phẩm phải có dòng kho, `orderId` là mã đơn ổn định):
+
+```json
+{"orderId":900000001,"items":[{"productId":1,"quantity":2}]}
+```
+
+Body trừ/hoàn: chỉ `{"items":[{"productId":1,"quantity":2}]}`. Mỗi dòng 1–1000 chiếc, tối đa 100 dòng, không lặp productId. Đổi mã đơn cho lần thử nghiệp vụ mới; gửi lại cùng mã/nội dung để kiểm tra chống lặp. Không dùng mã đơn thật để thử thủ công. Lỗi dữ liệu 400, không tồn tại 404, thiếu hàng/sai trạng thái hoặc snapshot 409.
+
+Kiểm thử tự động: `.\mvnw.cmd test` dùng H2 và Product giả lập cục bộ, không sửa MySQL thật. Đã kiểm chứng 14 test trên H2 và 14 test trên MariaDB XAMPP trong database kiểm thử riêng (đã dọn sau kiểm tra). Bộ test bao phủ CRUD, validation, lỗi/timeout Product, rollback nhiều dòng, gửi lặp/sai chi tiết, hủy trước, tràn số, nhiều đơn tranh kho, cùng mã đơn đồng thời và trừ/hủy đồng thời. Collection Postman dùng để bạn kiểm thử lại trên các service đang chạy.
+
+**Bước tiếp theo:** tạm dừng đặt/hủy để đối chiếu và chuyển dữ liệu, chuyển Consumer từ Product sang Inventory, nối Order/Customer/Inventory rồi cập nhật Frontend. Bảng lịch sử đích dùng `status`; khi chuyển cần ánh xạ `cancelled=true` → RELEASED, `deducted=true && !cancelled` → DEDUCTED, giữ nguyên chi tiết. Bản cũ thiếu items phải bổ sung/đối chiếu qua API Order trước khi tiếp tục; không copy bảng cũ nguyên trạng hoặc xóa dấu xử lý.
