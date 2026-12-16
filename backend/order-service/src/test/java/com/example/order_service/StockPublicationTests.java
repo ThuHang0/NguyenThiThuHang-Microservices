@@ -20,6 +20,7 @@ import com.example.order_service.dto.OrderItemRequest;
 import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.ProductResponse;
 import com.example.order_service.dto.StockDeductionMessage;
+import com.example.order_service.dto.StockRestorationMessage;
 import com.example.order_service.repository.OrderRepository;
 import com.example.order_service.service.OrderService;
 
@@ -99,6 +100,86 @@ class StockPublicationTests {
         assertThrows(ResponseStatusException.class, () -> orders.createOrder(duplicate));
         assertEquals(countBefore, repository.count());
         verifyNoInteractions(rabbitTemplate);
+    }
+
+    @Test
+    void cancellationPublishesAfterCommitOnlyOnce() {
+        var order = orders.createOrder(request);
+        clearInvocations(rabbitTemplate);
+        var transaction = new TransactionTemplate(transactionManager);
+        transaction.executeWithoutResult(status -> {
+            orders.updateStatus(order.id(), "CANCELLED");
+            verifyNoInteractions(rabbitTemplate);
+        });
+        orders.updateStatus(order.id(), "CANCELLED");
+        var expected = new StockRestorationMessage(order.id(), List.of(
+                new StockRestorationMessage.Item(1L, 3), new StockRestorationMessage.Item(2L, 2)));
+        verify(rabbitTemplate, times(1)).convertAndSend(
+                StockRabbitMQConfig.STOCK_EXCHANGE, StockRabbitMQConfig.RESTORE_ROUTING_KEY, expected);
+        assertEquals("CANCELLED", orders.getDetail(order.id()).status());
+    }
+
+    @Test
+    void rolledBackCancellationDoesNotPublishRestoration() {
+        var order = orders.createOrder(request);
+        clearInvocations(rabbitTemplate);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            orders.updateStatus(order.id(), "CANCELLED");
+            status.setRollbackOnly();
+        });
+        verifyNoInteractions(rabbitTemplate);
+        assertEquals("PENDING", orders.getDetail(order.id()).status());
+    }
+
+    @Test
+    void completedOrderCannotBeCancelledOrPublishRestoration() {
+        var order = orders.createOrder(request);
+        orders.updateStatus(order.id(), "CONFIRMED");
+        orders.updateStatus(order.id(), "SHIPPING");
+        orders.updateStatus(order.id(), "COMPLETED");
+        clearInvocations(rabbitTemplate);
+        assertThrows(ResponseStatusException.class, () -> orders.updateStatus(order.id(), "CANCELLED"));
+        verifyNoInteractions(rabbitTemplate);
+        assertEquals("COMPLETED", orders.getDetail(order.id()).status());
+    }
+
+    @Test
+    void confirmedOrderCanBeCancelled() {
+        var order = orders.createOrder(request);
+        orders.updateStatus(order.id(), "CONFIRMED");
+        clearInvocations(rabbitTemplate);
+        assertEquals("CANCELLED", orders.updateStatus(order.id(), "CANCELLED").status());
+        verify(rabbitTemplate).convertAndSend(eq(StockRabbitMQConfig.STOCK_EXCHANGE),
+                eq(StockRabbitMQConfig.RESTORE_ROUTING_KEY), any(StockRestorationMessage.class));
+    }
+
+    @Test
+    void simultaneousCancellationRequestsPublishOneRestoration() throws Exception {
+        var order = orders.createOrder(request);
+        clearInvocations(rabbitTemplate);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var first = executor.submit(() -> { start.await(); return orders.updateStatus(order.id(), "CANCELLED"); });
+            var second = executor.submit(() -> { start.await(); return orders.updateStatus(order.id(), "CANCELLED"); });
+            start.countDown();
+            assertEquals("CANCELLED", first.get(20, java.util.concurrent.TimeUnit.SECONDS).status());
+            assertEquals("CANCELLED", second.get(20, java.util.concurrent.TimeUnit.SECONDS).status());
+        } finally { executor.shutdownNow(); }
+        verify(rabbitTemplate, times(1)).convertAndSend(eq(StockRabbitMQConfig.STOCK_EXCHANGE),
+                eq(StockRabbitMQConfig.RESTORE_ROUTING_KEY), any(StockRestorationMessage.class));
+    }
+
+    @Test
+    void brokerFailureDoesNotUndoCommittedCancellation() {
+        var order = orders.createOrder(request);
+        clearInvocations(rabbitTemplate);
+        doThrow(new AmqpConnectException(new java.net.ConnectException("Broker kiểm thử không chạy")))
+                .when(rabbitTemplate).convertAndSend(eq(StockRabbitMQConfig.STOCK_EXCHANGE),
+                        eq(StockRabbitMQConfig.RESTORE_ROUTING_KEY), any(StockRestorationMessage.class));
+        assertEquals("CANCELLED", assertDoesNotThrow(
+                () -> orders.updateStatus(order.id(), "CANCELLED")).status());
+        assertEquals("CANCELLED", orders.getDetail(order.id()).status());
     }
 
     @Test

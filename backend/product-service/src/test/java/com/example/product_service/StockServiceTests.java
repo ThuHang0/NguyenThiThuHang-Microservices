@@ -18,9 +18,11 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.product_service.dto.StockDeductionMessage;
 import com.example.product_service.dto.StockDeductionMessage.Item;
+import com.example.product_service.dto.StockRestorationMessage;
 import com.example.product_service.entity.Brand;
 import com.example.product_service.entity.Category;
 import com.example.product_service.entity.Product;
@@ -45,6 +47,7 @@ class StockServiceTests {
     @Autowired BrandRepository brands;
     @Autowired ProcessedStockOrderRepository processedOrders;
     @Autowired JacksonJsonMessageConverter converter;
+    @Autowired JdbcTemplate jdbc;
 
     private Category category;
     private Brand brand;
@@ -186,6 +189,138 @@ class StockServiceTests {
                 {"orderId":123,"items":[{"productId":456,"quantity":2}]}
                 """.getBytes(StandardCharsets.UTF_8), properties);
 
+        assertEquals(expected, converter.fromMessage(message));
+    }
+
+    private StockRestorationMessage restoration(StockDeductionMessage message) {
+        return new StockRestorationMessage(message.orderId(), message.items().stream()
+                .map(item -> new StockRestorationMessage.Item(item.productId(), item.quantity()))
+                .toList());
+    }
+
+    @Test
+    void restoresOnlyOnceAndIgnoresLateDeduction() {
+        Product product = product(10);
+        var deduction = message(new Item(product.getId(), 3));
+        assertTrue(service.deduct(deduction));
+        assertEquals(7, quantity(product));
+        assertTrue(service.restore(restoration(deduction)));
+        assertEquals(10, quantity(product));
+        assertFalse(service.restore(restoration(deduction)));
+        assertFalse(service.deduct(deduction));
+        assertEquals(10, quantity(product));
+        assertTrue(processedOrders.findById(deduction.orderId()).orElseThrow().isCancelled());
+    }
+
+    @Test
+    void cancellationBeforeDeductionDoesNotIncreaseOrLaterDecreaseStock() {
+        Product product = product(10);
+        var deduction = message(new Item(product.getId(), 3));
+        assertTrue(service.restore(restoration(deduction)));
+        assertFalse(service.deduct(deduction));
+        assertFalse(service.restore(restoration(deduction)));
+        assertEquals(10, quantity(product));
+        assertFalse(processedOrders.findById(deduction.orderId()).orElseThrow().isDeducted());
+    }
+
+    @Test
+    void concurrentDeductionAndCancellationLeaveOriginalStock() throws Exception {
+        Product product = product(10);
+        var deduction = message(new Item(product.getId(), 3));
+        together(() -> { consumer.receive(deduction); return true; },
+                () -> { consumer.restore(restoration(deduction)); return true; });
+        assertEquals(10, quantity(product));
+        assertTrue(processedOrders.findById(deduction.orderId()).orElseThrow().isCancelled());
+    }
+
+    @Test
+    void concurrentDuplicateCancellationsDoNotDoubleRestore() throws Exception {
+        Product product = product(10);
+        var deduction = message(new Item(product.getId(), 3));
+        service.deduct(deduction);
+        together(() -> { consumer.restore(restoration(deduction)); return true; },
+                () -> { consumer.restore(restoration(deduction)); return true; });
+        assertEquals(10, quantity(product));
+    }
+
+    @Test
+    void rejectsRestorationThatDoesNotMatchDeductedItems() {
+        Product product = product(10);
+        var deduction = message(new Item(product.getId(), 3));
+        service.deduct(deduction);
+        var mismatch = new StockRestorationMessage(deduction.orderId(),
+                List.of(new StockRestorationMessage.Item(product.getId(), 5)));
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> consumer.restore(mismatch));
+        assertEquals(7, quantity(product));
+        assertFalse(processedOrders.findById(deduction.orderId()).orElseThrow().isCancelled());
+        assertTrue(service.restore(restoration(deduction)));
+        assertEquals(10, quantity(product));
+    }
+
+    @Test
+    void acceptsReturnedStockForAnInactiveProduct() {
+        Product product = product(10);
+        var deduction = message(new Item(product.getId(), 3));
+        service.deduct(deduction);
+        var inactive = products.findById(product.getId()).orElseThrow();
+        inactive.setActive(false);
+        products.saveAndFlush(inactive);
+        assertTrue(service.restore(restoration(deduction)));
+        assertEquals(10, quantity(product));
+    }
+
+    @Test
+    void restorationOverflowRollsBackEveryItemAndCancellationState() {
+        Product first = product(10);
+        Product second = product(Integer.MAX_VALUE);
+        var deduction = message(new Item(first.getId(), 3), new Item(second.getId(), 1));
+        service.deduct(deduction);
+        var replenished = products.findById(second.getId()).orElseThrow();
+        replenished.setQuantity(Integer.MAX_VALUE);
+        products.saveAndFlush(replenished);
+        assertThrows(IllegalArgumentException.class, () -> service.restore(restoration(deduction)));
+        assertEquals(7, quantity(first));
+        assertEquals(Integer.MAX_VALUE, quantity(second));
+        assertFalse(processedOrders.findById(deduction.orderId()).orElseThrow().isCancelled());
+    }
+
+    @Test
+    void supportsDeductionRecordsCreatedBeforeRestorationWasAdded() {
+        Product product = product(7);
+        var deduction = message(new Item(product.getId(), 3));
+        jdbc.update("insert into processed_stock_orders (order_id, processed_at) values (?, CURRENT_TIMESTAMP)",
+                deduction.orderId());
+        assertTrue(service.restore(restoration(deduction)));
+        assertFalse(service.restore(restoration(deduction)));
+        assertEquals(10, quantity(product));
+    }
+
+    @Test
+    void rejectsInvalidRestorationWithoutRecordingCancellation() {
+        Product product = product(10);
+        var invalid = new StockRestorationMessage(ORDER_IDS.incrementAndGet(),
+                List.of(new StockRestorationMessage.Item(product.getId(), 0)));
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> consumer.restore(invalid));
+        assertFalse(processedOrders.existsById(invalid.orderId()));
+        var duplicate = new StockRestorationMessage(ORDER_IDS.incrementAndGet(),
+                List.of(new StockRestorationMessage.Item(product.getId(), 1),
+                        new StockRestorationMessage.Item(product.getId(), 2)));
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> consumer.restore(duplicate));
+        assertFalse(processedOrders.existsById(duplicate.orderId()));
+        assertEquals(10, quantity(product));
+    }
+
+    @Test
+    void convertsRestorationJsonFromOrderServiceToLocalDto() {
+        var expected = new StockRestorationMessage(123L,
+                List.of(new StockRestorationMessage.Item(456L, 2)));
+        var properties = new MessageProperties();
+        properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+        properties.setHeader("__TypeId__", "com.example.order_service.dto.StockRestorationMessage");
+        properties.setInferredArgumentType(StockRestorationMessage.class);
+        var message = new Message("""
+                {"orderId":123,"items":[{"productId":456,"quantity":2}]}
+                """.getBytes(StandardCharsets.UTF_8), properties);
         assertEquals(expected, converter.fromMessage(message));
     }
 

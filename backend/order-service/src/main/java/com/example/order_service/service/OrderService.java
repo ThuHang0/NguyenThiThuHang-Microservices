@@ -19,6 +19,7 @@ import com.example.order_service.dto.OrderRequest;
 import com.example.order_service.dto.OrderResponse;
 import com.example.order_service.dto.ProductResponse;
 import com.example.order_service.dto.StockDeductionMessage;
+import com.example.order_service.dto.StockRestorationMessage;
 import com.example.order_service.entity.Order;
 import com.example.order_service.entity.OrderItem;
 import com.example.order_service.repository.OrderRepository;
@@ -204,7 +205,9 @@ public class OrderService {
     }
 
     public OrderResponse updateStatus(Long id, String status) {
-        Order order = getById(id);
+        Order order = repository.findByIdForStatusUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Không tìm thấy đơn hàng " + id));
         String current = order.getStatus();
 
         // Gửi lại cùng trạng thái không làm thay đổi đơn.
@@ -238,6 +241,14 @@ public class OrderService {
 
         order.setStatus(status);
         Order saved = repository.save(order);
+
+        if ("CANCELLED".equals(status)) {
+            var items = saved.getItems().stream()
+                    .map(item -> new StockRestorationMessage.Item(
+                            item.getProductId(), item.getQuantity()))
+                    .toList();
+            events.publishEvent(new StockRestorationMessage(saved.getId(), items));
+        }
 
         return new OrderResponse(
                 saved.getId(),

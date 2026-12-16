@@ -20,6 +20,20 @@ public class StockRabbitMQConfig {
     public static final String STOCK_ROUTING_KEY =
             "stock.deduct";
 
+    public static final String RESTORE_QUEUE = "hangmobile.stock.restore.queue";
+    public static final String RESTORE_ROUTING_KEY = "stock.restore";
+
+    @Bean
+    public Queue stockRestoreQueue() {
+        return new Queue(RESTORE_QUEUE, true);
+    }
+
+    @Bean
+    public Binding stockRestoreBinding() {
+        return BindingBuilder.bind(stockRestoreQueue()).to(stockExchange())
+                .with(RESTORE_ROUTING_KEY);
+    }
+
     @Bean
     public DirectExchange stockExchange() {
         return new DirectExchange(

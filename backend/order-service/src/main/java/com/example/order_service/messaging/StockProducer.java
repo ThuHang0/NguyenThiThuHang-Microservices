@@ -10,6 +10,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.example.order_service.config.StockRabbitMQConfig;
 import com.example.order_service.dto.StockDeductionMessage;
+import com.example.order_service.dto.StockRestorationMessage;
 
 @Component
 public class StockProducer {
@@ -42,5 +43,17 @@ public class StockProducer {
         );
 
         log.info("StockProducer - Đã gọi gửi yêu cầu tồn kho cho đơn #{}", message.orderId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void afterOrderCancelled(StockRestorationMessage message) {
+        try {
+            rabbitTemplate.convertAndSend(StockRabbitMQConfig.STOCK_EXCHANGE,
+                    StockRabbitMQConfig.RESTORE_ROUTING_KEY, message);
+            log.info("StockProducer - Đã gọi gửi yêu cầu hoàn kho cho đơn #{}", message.orderId());
+        } catch (AmqpException ex) {
+            log.error("Đơn #{} đã hủy nhưng chưa gửi được yêu cầu hoàn kho; cần kiểm tra và gửi lại",
+                    message.orderId(), ex);
+        }
     }
 }
