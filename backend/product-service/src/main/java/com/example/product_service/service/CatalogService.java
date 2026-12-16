@@ -82,10 +82,6 @@ public class CatalogService {
         brands.delete(b);
     }
 
-    public List<Product> allProduct() {
-        return products.findAll();
-    }
-
     public Product getProduct(Long id) {
         return products.findById(id).orElseThrow(() -> missing("sản phẩm", id));
     }

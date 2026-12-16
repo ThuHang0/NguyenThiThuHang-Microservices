@@ -179,31 +179,6 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng " + id));
     }
 
-    public Order save(Long id, Order input) {
-        Order order = id == null ? new Order() : getById(id);
-        BigDecimal total = input.getItems().stream()
-                .map(i -> i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (total.precision() - total.scale() > 13)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tổng tiền vượt giới hạn lưu trữ");
-        order.setCustomerName(input.getCustomerName().trim());
-        order.setPhone(input.getPhone());
-        order.setAddress(input.getAddress().trim());
-        order.setNote(input.getNote());
-        order.setStatus(input.getStatus());
-        order.getItems().clear();
-        for (OrderItem inputItem : input.getItems()) {
-            OrderItem item = new OrderItem();
-            item.setProductId(inputItem.getProductId());
-            item.setProductName(inputItem.getProductName());
-            item.setUnitPrice(inputItem.getUnitPrice());
-            item.setQuantity(inputItem.getQuantity());
-            order.getItems().add(item);
-        }
-        order.setTotalAmount(total);
-        return repository.save(order);
-    }
-
     public OrderResponse updateStatus(Long id, String status) {
         Order order = repository.findByIdForStatusUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
