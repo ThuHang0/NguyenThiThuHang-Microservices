@@ -35,6 +35,7 @@ class StockPublicationTests {
     @Autowired OrderRepository repository;
     @Autowired PlatformTransactionManager transactionManager;
     @MockitoBean ProductClient productClient;
+    @MockitoBean com.example.order_service.client.InventoryClient inventoryClient;
     @MockitoBean RabbitTemplate rabbitTemplate;
 
     private OrderRequest request;
@@ -84,7 +85,7 @@ class StockPublicationTests {
     void invalidProductDoesNotSaveOrPublish() {
         long countBefore = repository.count();
         when(productClient.getById(2L)).thenReturn(
-                new ProductResponse(2L, "Điện thoại B", new BigDecimal("20.25"), 1, true));
+                new ProductResponse(2L, "Điện thoại B", new BigDecimal("20.25"), 1, false));
 
         assertThrows(ResponseStatusException.class, () -> orders.createOrder(request));
         assertEquals(countBefore, repository.count());
@@ -196,4 +197,27 @@ class StockPublicationTests {
                 eq(StockRabbitMQConfig.STOCK_EXCHANGE),
                 eq(StockRabbitMQConfig.STOCK_ROUTING_KEY), any(StockDeductionMessage.class));
     }
+    @Test void reservesInventoryBeforePublishingAndReleasesOnRollback() {
+        var tx=new TransactionTemplate(transactionManager);
+        tx.executeWithoutResult(status -> { orders.createOrder(request); status.setRollbackOnly(); });
+        verify(inventoryClient).reserve(any(StockDeductionMessage.class));
+        verify(inventoryClient).release(any(StockDeductionMessage.class));
+        verifyNoInteractions(rabbitTemplate);
+    }
+    @Test void inventoryFailureRollsBackOrderAndDoesNotPublish() {
+        long before=repository.count();
+        doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Inventory offline"))
+                .when(inventoryClient).reserve(any());
+        assertThrows(ResponseStatusException.class,()->orders.createOrder(request));
+        assertEquals(before,repository.count()); verifyNoInteractions(rabbitTemplate);
+        verify(inventoryClient).release(any());
+    }
+    @Test void cancellationDoesNotCommitWhenInventoryCannotBeChecked() {
+        var order=orders.createOrder(request); clearInvocations(rabbitTemplate);
+        doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Inventory offline"))
+                .when(inventoryClient).checkCancellation(order.id());
+        assertThrows(ResponseStatusException.class,()->orders.updateStatus(order.id(),"CANCELLED"));
+        assertEquals("PENDING",orders.getDetail(order.id()).status()); verifyNoInteractions(rabbitTemplate);
+    }
+
 }

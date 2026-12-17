@@ -43,6 +43,16 @@ class OrderApiTests {
 
     @MockitoBean
     private RabbitTemplate rabbitTemplate;
+    @MockitoBean private com.example.order_service.client.InventoryClient inventoryClient;
+    @org.junit.jupiter.api.BeforeEach
+    void inventoryRules() {
+        org.mockito.Mockito.doAnswer(call -> {
+            StockDeductionMessage m=call.getArgument(0);
+            if(m.items().stream().anyMatch(i -> i.quantity()>10))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Thiếu hàng");
+            return null;
+        }).when(inventoryClient).reserve(org.mockito.ArgumentMatchers.any());
+    }
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final JsonMapper json = new JsonMapper();
@@ -318,7 +328,7 @@ class OrderApiTests {
 
         // Số lượng lớn hơn tồn kho.
         assertEquals(
-                400,
+                409,
                 call(
                         "POST",
                         "",
@@ -362,12 +372,12 @@ class OrderApiTests {
                 new StockDeductionMessage.Item(2L, 2)), stockMessage.getValue().items());
 
         assertEquals(
-                204,
+                409,
                 call("DELETE", "/" + id, null).statusCode()
         );
 
         assertEquals(
-                404,
+                200,
                 call("GET", "/" + id, null).statusCode()
         );
     }

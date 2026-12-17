@@ -46,7 +46,7 @@ export default function ProductManagementPage() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError("Không tải được dữ liệu. Kiểm tra Product Service và tải lại trang.");
+          setError("Không tải được dữ liệu. Kiểm tra Product Service, Inventory Service và tải lại trang.");
         }
       })
       .finally(() => {
@@ -78,7 +78,7 @@ export default function ProductManagementPage() {
       name: product.name ?? "",
       sku: product.sku ?? "",
       price: String(product.price ?? ""),
-      quantity: String(product.quantity ?? 0),
+      quantity: String(product.onHand ?? product.quantity ?? 0),
       categoryId: String(product.categoryId ?? ""),
       brandId: String(product.brandId ?? ""),
       active: product.active === true,
@@ -137,6 +137,8 @@ export default function ProductManagementPage() {
       sku: form.sku.trim(),
       price,
       quantity,
+      stockQuantityChanged: editingId !== null && (products.find(p => p.id === editingId)?.stockMissing ||
+        quantity !== products.find(p => p.id === editingId)?.onHand),
       categoryId: Number(form.categoryId),
       brandId: Number(form.brandId),
     };
@@ -156,7 +158,10 @@ export default function ProductManagementPage() {
       resetForm();
       await refreshProducts();
     } catch (err) {
-      showApiError(err);
+      if (err.savedProductId) {
+        setEditingId(err.savedProductId);
+        setError(err.userMessage);
+      } else showApiError(err);
     } finally {
       setBusy(false);
     }
@@ -222,7 +227,7 @@ export default function ProductManagementPage() {
               </label>
 
               <label>
-                Số lượng tồn kho
+                Tồn thực tế (Inventory)
                 <input name="quantity" type="number" value={form.quantity}
                   onChange={change} required min="0"
                   max="2147483647" step="1" />

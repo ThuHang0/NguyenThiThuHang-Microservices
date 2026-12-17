@@ -37,7 +37,7 @@ class CatalogApiTests {
                   "name": "iPhone test",
                   "sku": "TEST-001",
                   "price": 19990000,
-                  "quantity": 5,
+                  "quantity": 0,
                   "active": true,
                   "categoryId": %d,
                   "brandId": %d

@@ -24,8 +24,8 @@ public record ProductRequest(
         @Digits(integer = 13, fraction = 2)
         BigDecimal price,
 
-        @NotNull
-        @Min(value = 0, message = "Số lượng không được âm")
+        @Min(0)
+        @jakarta.validation.constraints.Max(value = 0, message = "Quản lý số lượng tại Inventory Service")
         Integer quantity,
 
         @NotNull

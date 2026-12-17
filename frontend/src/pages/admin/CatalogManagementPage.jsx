@@ -25,7 +25,7 @@ export default function CatalogManagementPage({ type }) {
       })
       .catch(() => {
         if (!cancelled) {
-          setError("Không tải được dữ liệu. Kiểm tra Product Service và tải lại trang.");
+          setError("Không tải được dữ liệu. Kiểm tra Product Service, Inventory Service và tải lại trang.");
         }
       })
       .finally(() => {

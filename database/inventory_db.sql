@@ -34,3 +34,16 @@ CREATE TABLE IF NOT EXISTS processed_stock_order_items (
 -- KHÔNG copy trực tiếp các bảng processed_stock_* từ Product: schema đích dùng status.
 -- Bàn giao sau: deducted/cancelled của bản cũ cần ánh xạ DEDUCTED/RELEASED,
 -- giữ nguyên order_id, toàn bộ items và mốc xử lý; đối chiếu khi dừng đặt/hủy.
+
+-- Consumer chỉ khởi động khi snapshot chuyển kho đã được xác minh trong cùng transaction.
+CREATE TABLE IF NOT EXISTS inventory_migrations (
+    migration_key VARCHAR(80) NOT NULL PRIMARY KEY,
+    snapshot_sha256 CHAR(64) NOT NULL,
+    stock_count INT NOT NULL,
+    total_on_hand BIGINT NOT NULL,
+    order_count INT NOT NULL,
+    item_count INT NOT NULL,
+    migrated_at DATETIME(6) NOT NULL,
+    verified BIT NOT NULL,
+    CONSTRAINT chk_inventory_migration_verified CHECK (verified = 1)
+) ENGINE=InnoDB;

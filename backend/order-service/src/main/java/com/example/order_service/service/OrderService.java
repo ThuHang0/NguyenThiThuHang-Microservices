@@ -12,6 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.order_service.client.ProductClient;
+import com.example.order_service.client.InventoryClient;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.example.order_service.dto.OrderDetailResponse;
 import com.example.order_service.dto.OrderItemRequest;
 import com.example.order_service.dto.OrderItemResponse;
@@ -29,15 +32,18 @@ import com.example.order_service.repository.OrderRepository;
 public class OrderService {
     private final OrderRepository repository;
     private final ProductClient productClient;
+    private final InventoryClient inventoryClient;
     private final ApplicationEventPublisher events;
 
     public OrderService(
             OrderRepository repository,
             ProductClient productClient,
+            InventoryClient inventoryClient,
             ApplicationEventPublisher events) {
 
         this.repository = repository;
         this.productClient = productClient;
+        this.inventoryClient = inventoryClient;
         this.events = events;
     }
 
@@ -67,11 +73,11 @@ public class OrderService {
             ProductResponse product = productClient.getById(requestedItem.productId());
 
             if (product == null
+                    || !requestedItem.productId().equals(product.id())
                     || product.name() == null
                     || product.name().isBlank()
                     || product.price() == null
                     || product.price().signum() <= 0
-                    || product.quantity() == null
                     || product.active() == null) {
 
                 throw new ResponseStatusException(
@@ -83,12 +89,6 @@ public class OrderService {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Sản phẩm đã ngừng kinh doanh: " + product.name());
-            }
-
-            if (requestedItem.quantity() > product.quantity()) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Sản phẩm không đủ số lượng: " + product.name());
             }
 
             BigDecimal subtotal = product.price().multiply(
@@ -123,7 +123,21 @@ public class OrderService {
                 .map(item -> new StockDeductionMessage.Item(
                         item.getProductId(), item.getQuantity()))
                 .toList();
-        events.publishEvent(new StockDeductionMessage(savedOrder.getId(), stockItems));
+        var stockMessage = new StockDeductionMessage(savedOrder.getId(), stockItems);
+        // Đăng ký cả trước HTTP: nếu timeout nhưng Inventory đã giữ, rollback vẫn giải phóng theo mã đơn.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    try { inventoryClient.release(stockMessage); }
+                    catch (RuntimeException ex) {
+                        org.slf4j.LoggerFactory.getLogger(OrderService.class).error(
+                                "Cần đối soát giữ hàng đơn #{} sau rollback (Inventory chưa sẵn sàng)", savedOrder.getId());
+                    }
+                }
+            }
+        });
+        inventoryClient.reserve(stockMessage);
+        events.publishEvent(stockMessage);
 
         return new OrderResponse(
                 savedOrder.getId(),
@@ -214,6 +228,7 @@ public class OrderService {
                     "Không thể chuyển từ " + current + " sang " + status);
         }
 
+        if ("CANCELLED".equals(status)) inventoryClient.checkCancellation(order.getId());
         order.setStatus(status);
         Order saved = repository.save(order);
 
@@ -232,6 +247,7 @@ public class OrderService {
     }
 
     public void delete(Long id) {
-        repository.delete(getById(id));
+        getById(id);
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Giữ lịch sử đơn hàng; dùng chức năng hủy để hoàn kho");
     }
 }

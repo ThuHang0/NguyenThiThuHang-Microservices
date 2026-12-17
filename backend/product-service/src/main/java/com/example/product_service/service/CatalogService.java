@@ -97,7 +97,7 @@ public class CatalogService {
         product.setName(input.name().trim());
         product.setSku(input.sku().trim());
         product.setPrice(input.price());
-        product.setQuantity(input.quantity());
+        // quantity của Product chỉ giữ snapshot cũ; tồn vận hành thuộc Inventory.
         product.setActive(input.active());
         product.setDescription(input.description());
         product.setSpecifications(input.specifications());
@@ -168,7 +168,7 @@ public class CatalogService {
                 product.getId(),
                 product.getName(),
                 product.getPrice(),
-                product.getQuantity(),
+                null, // không trả số lượng snapshot như tồn khả dụng
                 product.getActive(),
                 product.getSku(),
                 product.getCategory().getId(),

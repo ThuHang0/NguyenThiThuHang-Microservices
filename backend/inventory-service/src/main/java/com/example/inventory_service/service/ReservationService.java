@@ -98,6 +98,43 @@ public class ReservationService {
             r.setStatus(ReservationStatus.RELEASED); return ReservationResponse.from(r);
         });
     }
+    // Message Lab04 chưa có bước giữ đồng bộ: trừ nguyên tử và lưu cùng snapshot.
+    // Message mới đã RESERVED đi qua đúng cùng state machine và không trừ lần hai.
+    public ReservationResponse deductMessage(StockDeductionMessage message) {
+        validate(message);
+        var request = new StockOperationRequest(message.items().stream()
+                .map(i -> new StockLine(i.productId(), i.quantity())).toList());
+        var quantities = items(request);
+        return execute(() -> {
+            var existing = orders.findForUpdate(message.orderId());
+            StockReservation r;
+            if (existing.isPresent()) {
+                r = existing.get(); sameItems(r, quantities);
+                if (r.getStatus() != ReservationStatus.RESERVED) return ReservationResponse.from(r);
+                for (var item : quantities.entrySet()) {
+                    var stock = locked(item.getKey());
+                    if (stock.getReserved() < item.getValue()) throw conflict("Lượng giữ không khớp dữ liệu kho");
+                    stock.setReserved(stock.getReserved() - item.getValue());
+                    stock.setOnHand(stock.getOnHand() - item.getValue());
+                }
+                r.setStatus(ReservationStatus.DEDUCTED);
+            } else {
+                r = orders.saveAndFlush(new StockReservation(message.orderId(), ReservationStatus.DEDUCTED, quantities));
+                for (var item : quantities.entrySet()) {
+                    var stock = locked(item.getKey());
+                    if (!stock.getActive() || stock.getAvailable() < item.getValue()) throw conflict("Không đủ tồn khả dụng cho message cũ");
+                    stock.setOnHand(stock.getOnHand() - item.getValue());
+                }
+            }
+            return ReservationResponse.from(r);
+        });
+    }
+    public ReservationResponse restoreMessage(StockRestorationMessage message) {
+        validate(message);
+        return release(message.orderId(), new StockOperationRequest(message.items().stream()
+                .map(i -> new StockLine(i.productId(), i.quantity())).toList()));
+    }
+
     private Map<Long, Integer> items(StockOperationRequest request) {
         validate(request); Map<Long, Integer> result = new TreeMap<>();
         for (var item : request.items())

@@ -1,4 +1,4 @@
-package com.example.product_service.dto;
+package com.example.inventory_service.dto;
 
 import java.util.List;
 

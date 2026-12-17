@@ -1,4 +1,4 @@
-# Kiến trúc Hang Mobile – Lab 05, phần A
+# Kiến trúc Hang Mobile – Lab 05
 
 Sinh viên: Nguyễn Thị Thu Hằng. MSSV: 2124110115.
 
@@ -6,7 +6,7 @@ Sinh viên: Nguyễn Thị Thu Hằng. MSSV: 2124110115.
 
 Chốt **4 Business Microservices** cho giai đoạn 1: Product, Order, Customer và Inventory. Frontend React và RabbitMQ là thành phần giao diện/hạ tầng, không tính vào 4 service nghiệp vụ.
 
-Đây là **kiến trúc đích đã chốt**, chưa phải toàn bộ chức năng đã triển khai. Product và Order đã có từ Lab 04; Customer đã triển khai CRUD khách/địa chỉ ở phần B. Inventory đã có API kho/giữ/trừ/hoàn ở phần B; bàn giao dữ liệu/Consumer và tích hợp luồng đơn tiếp tục ở phần C. Tồn kho và Consumer hiện còn nằm trong Product cho đến khi hoàn tất chuyển đổi có kiểm tra.
+Đã triển khai 4 service độc lập. Product quản lý catalog; Order đã giữ hàng và kiểm tra hủy qua RestClient Inventory, phát message sau commit. Dữ liệu kho và Consumer đã bàn giao sang Inventory; Product chỉ giữ snapshot cũ để đối chiếu. Customer hiện có CRUD độc lập; tích hợp khách/địa chỉ vào đơn, outbox và sự kiện kết quả kho tiếp tục ở bước sau.
 
 | Service / thư mục backend | Port chốt | Database riêng | Trách nhiệm đích |
 |---|---:|---|---|
@@ -139,10 +139,16 @@ Thứ tự triển khai sau phần A:
 - Đã bỏ README mẫu React/Vite, App.css và hai SVG mẫu không còn được import. Đã bỏ `OrderService.save(Long, Order)` và `CatalogService.allProduct()` không còn được controller hoặc test gọi; API hiện có tiếp tục dùng DTO và quy tắc cập nhật trạng thái.
 - Thông tin người dùng giả lập sẽ tập trung trong `frontend/src/services/authService.js` khi làm giao diện. Chưa triển khai Auth Service, JWT, Spring Security hoặc Eureka ở giai đoạn này. Mobile tùy chọn; Scheduler thông báo là phần khuyến khích.
 
-Phần A hoàn thành ở mức chốt thiết kế và kế hoạch. Sau bước Inventory ở phần B, có 4 service có thể chạy độc lập. Kho vận hành/Consumer vẫn ở Product cho đến bàn giao; API Inventory chưa thay thế luồng Order/Frontend. Word V2 lưu mốc thiết kế phần A. Customer trả `active` để Order kiểm tra khi tích hợp; DELETE khách là ngừng hoạt động, không xóa mã tham chiếu. Chi tiết API/cách chạy ở README gốc.
+Phần A hoàn thành ở mức chốt thiết kế và kế hoạch. Sau bước Inventory ở phần B, có 4 service có thể chạy độc lập. Kho và Consumer đã ở Inventory; Order giữ hàng tại Inventory và frontend lấy tồn từ Inventory. Customer và sự kiện kết quả kho tiếp tục hoàn thiện ở bước sau. Word V2 lưu mốc thiết kế phần A. Customer trả `active` để Order kiểm tra khi tích hợp; DELETE khách là ngừng hoạt động, không xóa mã tham chiếu. Chi tiết API/cách chạy ở README gốc.
 
 ## 8. Mốc Inventory phần B
 
 Đã có `/api/stock-items`, `/api/stock-reservations`, tra cứu, trừ và giải phóng/hoàn theo mã đơn; DTO, validation, transaction, khóa dòng và chống lặp. Thêm dòng kho dùng RestClient xác minh Product; các API giữ/trừ/hoàn làm việc với dữ liệu Inventory. Trạng thái sản phẩm/khách sẽ do Order kiểm tra trước khi giữ ở phần C. SQL, cách chạy và collection Postman ở README gốc.
 
-Chưa bàn giao Consumer hoặc tự sao chép dữ liệu cũ. Schema `processed_stock_orders` ở Inventory dùng `status`; bản Product dùng `deducted/cancelled`. Phải ánh xạ DEDUCTED/RELEASED, giữ ID/snapshot, bổ sung snapshot cho bản cũ thiếu chi tiết từ API Order, đối chiếu số lượng và message đang chờ trước khi bật Consumer Inventory. Không chạy hai Consumer tồn kho ở hai service cùng lúc.
+Mốc phần B trước bàn giao: chưa chuyển Consumer hoặc tự sao chép dữ liệu cũ. Schema `processed_stock_orders` ở Inventory dùng `status`; bản Product dùng `deducted/cancelled`. Phải ánh xạ DEDUCTED/RELEASED, giữ ID/snapshot, bổ sung snapshot cho bản cũ thiếu chi tiết từ API Order, đối chiếu số lượng và message đang chờ trước khi bật Consumer Inventory. Không chạy hai Consumer tồn kho ở hai service cùng lúc.
+
+## 9. Mốc bàn giao Consumer và dữ liệu
+
+Đã chuyển và đối chiếu 1 sản phẩm/tổng tồn 20; không có lịch sử cũ trong database nguồn tại thời điểm chuyển. Công cụ offline lưu snapshot, không sửa nguồn Product hoặc purge message, đánh dấu migration cùng transaction. Product đã gỡ Consumer/logic kho; Inventory giữ queue/routing key cũ, chặn khởi động Consumer khi chưa có dấu đối chiếu.
+
+Order dùng RestClient giữ hàng và kiểm tra hủy ở Inventory, phát message sau commit; rollback gọi giải phóng cùng mã đơn. Frontend ghép catalog với tồn Inventory và phân biệt available/onHand. Word V2/hình PNG giữ mốc thiết kế phần A; sơ đồ Mermaid và phần này thể hiện trạng thái triển khai. Chi tiết chạy và đối chiếu ở [inventory-cutover.md](inventory-cutover.md). Outbox, sự kiện kết quả kho, Customer trong đơn tiếp tục ở bước sau.

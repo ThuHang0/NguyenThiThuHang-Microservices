@@ -23,7 +23,7 @@ public class Product {
     private BigDecimal price;
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal value) { this.price = value; }
-    @NotNull @Min(0) @Column(nullable=false)
+    @NotNull @Min(0) @Column(nullable=false, updatable=false)
     private Integer quantity = 0;
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer value) { this.quantity = value; }

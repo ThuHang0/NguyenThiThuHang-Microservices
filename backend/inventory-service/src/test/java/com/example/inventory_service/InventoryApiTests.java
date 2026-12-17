@@ -227,4 +227,52 @@ class InventoryApiTests {
     private void stockSql(long id,int onHand,int reserved) {
         jdbc.update("insert into stock_items(product_id,on_hand,reserved,active) values(?,?,?,true)",id,onHand,reserved);
     }
+    @Autowired com.example.inventory_service.messaging.StockConsumer consumer;
+    @Autowired org.springframework.amqp.support.converter.JacksonJsonMessageConverter converter;
+    private com.example.inventory_service.dto.StockDeductionMessage deduction(long id,int qty) {
+        return new com.example.inventory_service.dto.StockDeductionMessage(id,List.of(
+                new com.example.inventory_service.dto.StockDeductionMessage.Item(1L,qty)));
+    }
+    private com.example.inventory_service.dto.StockRestorationMessage restoration(long id,int qty) {
+        return new com.example.inventory_service.dto.StockRestorationMessage(id,List.of(
+                new com.example.inventory_service.dto.StockRestorationMessage.Item(1L,qty)));
+    }
+    @Test void legacyMessageWithoutReservationIsAtomicAndIdempotent() throws Exception {
+        stock(1,10); consumer.deduct(deduction(80,2)); balance(1,8,0);
+        consumer.deduct(deduction(80,2)); balance(1,8,0);
+        assertThrows(org.springframework.amqp.AmqpRejectAndDontRequeueException.class,()->consumer.deduct(deduction(80,3)));
+        consumer.restore(restoration(80,2)); consumer.restore(restoration(80,2)); balance(1,10,0);
+        consumer.deduct(deduction(80,2)); balance(1,10,0);
+    }
+    @Test void newReservedMessageAndCancellationBeforeMessageDoNotDeductTwice() throws Exception {
+        stock(1,10); call("POST","stock-reservations",reservation(81,line(1,2)));
+        consumer.deduct(deduction(81,2)); consumer.deduct(deduction(81,2)); balance(1,8,0);
+        consumer.restore(restoration(82,3)); consumer.deduct(deduction(82,3)); balance(1,8,0);
+    }
+    @Test void migratedDeductedSnapshotPreventsOldQueuedMessageFromDeductingAgain() throws Exception {
+        stock(1,8);
+        jdbc.update("insert into processed_stock_orders(order_id,status,processed_at,updated_at) values(83,'DEDUCTED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");
+        jdbc.update("insert into processed_stock_order_items(order_id,product_id,quantity) values(83,1,2)");
+        consumer.deduct(deduction(83,2)); balance(1,8,0);
+        consumer.restore(restoration(83,2)); balance(1,10,0);
+        consumer.restore(restoration(83,2)); balance(1,10,0);
+    }
+    @Test void convertsOldOrderHeadersToLocalInventoryDto() {
+        var properties=new org.springframework.amqp.core.MessageProperties();
+        properties.setContentType("application/json");
+        properties.setHeader("__TypeId__","com.example.order_service.dto.StockDeductionMessage");
+        properties.setInferredArgumentType(com.example.inventory_service.dto.StockDeductionMessage.class);
+        var message=new org.springframework.amqp.core.Message(
+                "{\"orderId\":84,\"items\":[{\"productId\":1,\"quantity\":2}]}".getBytes(StandardCharsets.UTF_8),properties);
+        assertEquals(deduction(84,2),converter.fromMessage(message));
+    }
+    @Test void consumerCannotStartBeforeVerifiedMigration() throws Exception {
+        var db=org.mockito.Mockito.mock(JdbcTemplate.class);
+        var registry=org.mockito.Mockito.mock(org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry.class);
+        org.mockito.Mockito.when(db.queryForObject(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(0);
+        var lifecycle=new com.example.inventory_service.config.StockConsumerLifecycle(true,db,registry);
+        assertThrows(IllegalStateException.class,()->lifecycle.run(null));
+        org.mockito.Mockito.verifyNoInteractions(registry);
+    }
+
 }

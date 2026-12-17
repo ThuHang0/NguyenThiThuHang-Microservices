@@ -1,10 +1,9 @@
-package com.example.product_service.config;
+package com.example.inventory_service.config;
 
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
-import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -22,6 +21,16 @@ public class StockRabbitMQConfig {
 
     public static final String RESTORE_QUEUE = "hangmobile.stock.restore.queue";
     public static final String RESTORE_ROUTING_KEY = "stock.restore";
+
+    @Bean
+    public org.springframework.amqp.support.converter.JacksonJsonMessageConverter jsonMessageConverter() {
+        return new org.springframework.amqp.support.converter.JacksonJsonMessageConverter("com.example.inventory_service.dto");
+    }
+
+    @Bean
+    public org.springframework.amqp.rabbit.connection.ConnectionNameStrategy connectionNameStrategy() {
+        return connectionFactory -> "inventory-service";
+    }
 
     @Bean
     public Queue stockRestoreQueue() {
@@ -54,12 +63,5 @@ public class StockRabbitMQConfig {
                 .bind(stockQueue())
                 .to(stockExchange())
                 .with(STOCK_ROUTING_KEY);
-    }
-
-    @Bean
-    public JacksonJsonMessageConverter jsonMessageConverter() {
-        return new JacksonJsonMessageConverter(
-                "com.example.product_service.dto"
-        );
     }
 }
