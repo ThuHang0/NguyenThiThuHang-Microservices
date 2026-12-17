@@ -15,7 +15,7 @@ Sinh viên: Nguyễn Thị Thu Hằng. Website bán điện thoại online, phá
 
 Đã chuyển kho và Consumer từ Product sang Inventory. Inventory là nguồn tồn vận hành duy nhất: `available = onHand - reserved`, với `0 <= reserved <= onHand`. Cột `products.quantity` cũ được giữ làm snapshot, không còn cập nhật hoặc dùng để đặt hàng; Product API trả `quantity=null`. Client/Admin ghép catalog Product với tồn Inventory trong lớp services.
 
-Customer đã có CRUD độc lập; bước tiếp theo sẽ nối khách/địa chỉ vào Order và hoàn thiện trạng thái xử lý kho trên giao diện. Chưa triển khai Auth Service, JWT hoặc Eureka. Word V2 và hình PNG giữ mốc thiết kế phần A.
+Đã tích hợp Customer vào đặt hàng: Client chọn khách/địa chỉ, Order kiểm tra hoạt động và quyền sở hữu địa chỉ bằng RestClient rồi lưu snapshot người nhận. Bước tiếp theo sẽ hoàn thiện trạng thái xử lý kho và khả năng phát lại message. Chưa triển khai Auth Service, JWT hoặc Eureka. Word V2 và hình PNG giữ mốc thiết kế phần A.
 
 ## Cấu hình và chạy lại
 
@@ -42,11 +42,11 @@ npm install
 npm run dev -- --port 5173 --strictPort
 ```
 
-Mở [Client](http://localhost:5173/products) hoặc [Admin](http://localhost:5173/admin). `VITE_INVENTORY_API_URL` mặc định `http://localhost:8084/api`; `INVENTORY_SERVICE_URL` trong Order mặc định `http://localhost:8084`. Khi thêm dòng kho, Inventory gọi Product qua `PRODUCT_SERVICE_URL`. Mỗi service chỉ truy cập database của mình; công cụ chuyển dữ liệu là công cụ offline riêng.
+Mở [Client](http://localhost:5173/products) hoặc [Admin](http://localhost:5173/admin). `VITE_INVENTORY_API_URL` mặc định `http://localhost:8084/api`; `INVENTORY_SERVICE_URL` trong Order mặc định `http://localhost:8084`. Customer cần chạy ở 8083; `CUSTOMER_SERVICE_URL` (Order) mặc định `http://localhost:8083`, `VITE_CUSTOMER_API_URL` mặc định `http://localhost:8083/api`. Khi thêm dòng kho, Inventory gọi Product qua `PRODUCT_SERVICE_URL`. Mỗi service chỉ truy cập database của mình; công cụ chuyển dữ liệu là công cụ offline riêng.
 
 ## Luồng nghiệp vụ và RabbitMQ
 
-- Order lấy thông tin/giá tại Product, lưu ID đơn và giữ hàng đồng bộ tại Inventory trước khi commit. Thiếu hàng hoặc Inventory không sẵn sàng thì không xác nhận đơn thành công.
+- Order kiểm tra khách đang hoạt động và địa chỉ thuộc đúng khách tại Customer; lấy tên, điện thoại, địa chỉ người nhận từ địa chỉ đã xác minh, không dùng các trường giao hàng tự gửi từ trình duyệt. Order lấy thông tin/giá tại Product, lưu ID đơn và giữ hàng đồng bộ tại Inventory trước khi commit. Thiếu hàng hoặc Inventory không sẵn sàng thì không xác nhận đơn thành công.
 - Sau commit, Order phát message JSON trừ kho. Consumer Inventory chuyển lượng đã giữ sang đã trừ. Khi SQL rollback, Order gọi giải phóng theo cùng mã đơn; nếu Inventory đang mất kết nối thì cần đối soát bản ghi được ghi log.
 - Hủy PENDING/CONFIRMED: Order tra cứu Inventory, lưu CANCELLED rồi phát message hoàn/giải phóng sau commit. Gửi lặp không tăng kho hoặc trừ lần hai; hủy đến trước chặn lần trừ đến sau. Đơn được giữ lịch sử, không xóa vật lý qua API.
 
@@ -67,7 +67,23 @@ Giới hạn hiện tại: chưa có outbox tự phát lại khi broker lỗi, c
 - Inventory: `/api/stock-items`, `/api/stock-items/{productId}`; lọc `productIds`, `active`, `lowStock`, phân trang. `PUT {"onHand":20,"active":true}` sửa tồn thực tế, không phải cộng thêm; không được giảm dưới lượng giữ. DELETE là ngừng hoạt động.
 - Giữ hàng: POST `/api/stock-reservations` với `{"orderId":123,"items":[{"productId":1,"quantity":2}]}`. GET theo mã đơn; POST `/{orderId}/deduct` hoặc `/release` dùng body chỉ có `items`. Mỗi dòng 1–1000, tối đa 100 dòng, không lặp sản phẩm.
 - HTTP: tạo mới 201; đọc/sửa/gửi lặp hợp lệ 200; xóa/ngừng hoạt động 204; validation 400; không tìm thấy 404; thiếu hàng/sai snapshot 409; lỗi service 502/503.
-- Postman: [Inventory collection](docs/InventoryService.postman_collection.json). Dùng dữ liệu và mã đơn riêng khi thử; không reset tồn trên dữ liệu đang vận hành.
+- Postman: [Inventory collection](docs/InventoryService.postman_collection.json), [đặt hàng với Customer](docs/OrderCustomer.postman_collection.json). Dùng dữ liệu và mã đơn riêng khi thử; không reset tồn trên dữ liệu đang vận hành.
 - Chạy `.\mvnw.cmd test` trong từng backend; test mặc định dùng H2, không sửa dữ liệu thật. Chạy `npm run build` trong frontend. Công cụ migration có test: `python -m unittest discover -s database -p test_migrate_inventory.py`.
 
 Tài liệu: [kiến trúc](docs/architecture.md), [bàn giao và kết quả kiểm chứng](docs/inventory-cutover.md), [Word V2](docs/NguyenThiThuHang_MS_V2.docx). Commit và push sau từng chức năng đã kiểm tra.
+
+## Đặt hàng với Customer – Lab05
+
+Khách hàng cần có `active=true` và địa chỉ đã tạo trong Customer. Client chọn khách/địa chỉ, xem trước người nhận rồi gửi:
+
+```json
+{"customerId":1,"addressId":1,"note":"Giao giờ hành chính","items":[{"productId":1,"quantity":1}]}
+```
+
+Order trả 400 nếu thiếu/sai ID, 404 nếu khách/địa chỉ không tồn tại hoặc không thuộc khách, 409 nếu khách ngừng hoạt động, 502 nếu Customer trả sai dữ liệu, 503 nếu không kết nối/timeout. Các lỗi Customer được kiểm tra trước khi lưu đơn/giữ hàng. Không còn dùng `customerName`, `phone`, `address` từ body tạo đơn.
+
+SQL Server tự cập nhật schema khi chạy Order (`ddl-auto=update`); SQL tương đương tại [database/order_customer_migration.sql](database/order_customer_migration.sql). Hai cột ID mới nullable để giữ nguyên đơn cũ; không có khóa ngoại liên database và không tự gán khách/địa chỉ cho lịch sử. `customerName` trong đơn là snapshot **tên người nhận** (tối đa 150 ký tự), cùng số điện thoại/địa chỉ nhận từ Customer. Thay đổi/xóa địa chỉ hoặc ngừng hoạt động khách không sửa snapshot đơn đã lưu; đọc/hủy đơn cũ không phụ thuộc Customer đang chạy.
+
+Kiểm chứng bước Customer: **25 test Order đạt**, gồm 9 test HTTP Customer (địa chỉ sai chủ, khách ngừng hoạt động, dữ liệu sai/timeout, snapshot bất biến và đơn cũ). Frontend build thành công. Đã chọn khách/địa chỉ và đặt đơn trên trình duyệt với Order H2 riêng; đối chiếu snapshot đúng, hủy đơn đưa tồn 20 → 19 → 20. Hai đơn SQL Server cũ giữ nguyên checksum/nội dung, bản ghi kho thử đã được dọn và các phiên kiểm thử đã dừng.
+
+Lưu ý môi trường khi kiểm tra: cổng 8081 đang do ứng dụng Node khác sử dụng, nên phiên thử dùng Product 18081 và Order H2 18082 bằng tham số tạm. Không đổi cổng chuẩn hoặc .env thật; cần giải phóng cổng 8081 trước khi chạy Product theo cấu hình chính thức.

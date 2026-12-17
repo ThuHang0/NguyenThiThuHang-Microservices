@@ -6,7 +6,7 @@ Sinh viên: Nguyễn Thị Thu Hằng. MSSV: 2124110115.
 
 Chốt **4 Business Microservices** cho giai đoạn 1: Product, Order, Customer và Inventory. Frontend React và RabbitMQ là thành phần giao diện/hạ tầng, không tính vào 4 service nghiệp vụ.
 
-Đã triển khai 4 service độc lập. Product quản lý catalog; Order đã giữ hàng và kiểm tra hủy qua RestClient Inventory, phát message sau commit. Dữ liệu kho và Consumer đã bàn giao sang Inventory; Product chỉ giữ snapshot cũ để đối chiếu. Customer hiện có CRUD độc lập; tích hợp khách/địa chỉ vào đơn, outbox và sự kiện kết quả kho tiếp tục ở bước sau.
+Đã triển khai 4 service độc lập. Product quản lý catalog; Order đã giữ hàng và kiểm tra hủy qua RestClient Inventory, phát message sau commit. Dữ liệu kho và Consumer đã bàn giao sang Inventory; Product chỉ giữ snapshot cũ để đối chiếu. Customer đã nối vào luồng đặt hàng bằng RestClient và giao diện chọn khách/địa chỉ; outbox và sự kiện kết quả kho tiếp tục ở bước sau.
 
 | Service / thư mục backend | Port chốt | Database riêng | Trách nhiệm đích |
 |---|---:|---|---|
@@ -152,3 +152,9 @@ Mốc phần B trước bàn giao: chưa chuyển Consumer hoặc tự sao chép
 Đã chuyển và đối chiếu 1 sản phẩm/tổng tồn 20; không có lịch sử cũ trong database nguồn tại thời điểm chuyển. Công cụ offline lưu snapshot, không sửa nguồn Product hoặc purge message, đánh dấu migration cùng transaction. Product đã gỡ Consumer/logic kho; Inventory giữ queue/routing key cũ, chặn khởi động Consumer khi chưa có dấu đối chiếu.
 
 Order dùng RestClient giữ hàng và kiểm tra hủy ở Inventory, phát message sau commit; rollback gọi giải phóng cùng mã đơn. Frontend ghép catalog với tồn Inventory và phân biệt available/onHand. Word V2/hình PNG giữ mốc thiết kế phần A; sơ đồ Mermaid và phần này thể hiện trạng thái triển khai. Chi tiết chạy và đối chiếu ở [inventory-cutover.md](inventory-cutover.md). Outbox, sự kiện kết quả kho, Customer trong đơn tiếp tục ở bước sau.
+
+## 10. Tích hợp Customer vào đặt hàng
+
+Client lấy khách hoạt động/địa chỉ của khách từ Customer, xóa lựa chọn địa chỉ khi đổi khách và chặn gửi khi chưa tải/xác minh lựa chọn. Body tạo đơn gồm customerId/addressId, note và items; không gửi giá hoặc tự ghi thông tin người nhận. Order kiểm tra khách hoạt động, đúng ID khách/địa chỉ và chủ sở hữu, lấy snapshot recipientName/phone/addressLine/ward/province trước khi gọi Inventory giữ hàng. Thông tin liên service được kiểm tra giới hạn dữ liệu và timeout, lỗi trả thông báo an toàn.
+
+Order thêm customer_id/address_id nullable cho lịch sử cũ. customerName/phone/address là snapshot người nhận, không tra Customer để dựng lại đơn khi đọc/hủy; cập nhật thông tin khách không thay đổi đơn đã đặt. Chưa có xác thực thật, theo phạm vi Lab05; việc chọn khách là lựa chọn nghiệp vụ của bản lab, không phải cơ chế phân quyền.

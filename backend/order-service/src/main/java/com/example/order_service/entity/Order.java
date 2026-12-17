@@ -11,19 +11,28 @@ public class Order {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     public Long getId() { return id; }
+    // Nullable cho các đơn trước khi tích hợp Customer; đơn mới bắt buộc ID ở DTO.
+    @Column(name="customer_id", updatable=false)
+    private Long customerId;
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long value) { this.customerId = value; }
+    @Column(name="address_id", updatable=false)
+    private Long addressId;
+    public Long getAddressId() { return addressId; }
+    public void setAddressId(Long value) { this.addressId = value; }
     @org.hibernate.annotations.Nationalized
-    @Column(nullable=false, length=100)
-    @NotBlank @Size(max=100)
+    @Column(nullable=false, length=150, updatable=false)
+    @NotBlank @Size(max=150)
     private String customerName;
     public String getCustomerName() { return customerName; }
     public void setCustomerName(String value) { this.customerName = value; }
-    @Column(nullable=false, length=15)
+    @Column(nullable=false, length=15, updatable=false)
     @NotBlank @Pattern(regexp="[0-9+() -]{9,15}", message="Số điện thoại không hợp lệ")
     private String phone;
     public String getPhone() { return phone; }
     public void setPhone(String value) { this.phone = value; }
     @org.hibernate.annotations.Nationalized
-    @Column(nullable=false, length=500)
+    @Column(nullable=false, length=500, updatable=false)
     @NotBlank @Size(max=500)
     private String address;
     public String getAddress() { return address; }

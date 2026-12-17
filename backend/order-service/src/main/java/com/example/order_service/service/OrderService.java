@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.order_service.client.ProductClient;
+import com.example.order_service.client.CustomerClient;
 import com.example.order_service.client.InventoryClient;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -33,17 +34,20 @@ public class OrderService {
     private final OrderRepository repository;
     private final ProductClient productClient;
     private final InventoryClient inventoryClient;
+    private final CustomerClient customerClient;
     private final ApplicationEventPublisher events;
 
     public OrderService(
             OrderRepository repository,
             ProductClient productClient,
             InventoryClient inventoryClient,
+            CustomerClient customerClient,
             ApplicationEventPublisher events) {
 
         this.repository = repository;
         this.productClient = productClient;
         this.inventoryClient = inventoryClient;
+        this.customerClient = customerClient;
         this.events = events;
     }
 
@@ -51,9 +55,13 @@ public class OrderService {
     public OrderResponse createOrder(OrderRequest request) {
         Order order = new Order();
 
-        order.setCustomerName(request.customerName().trim());
-        order.setPhone(request.phone());
-        order.setAddress(request.address().trim());
+        var delivery = customerClient.delivery(request.customerId(), request.addressId());
+        order.setCustomerId(delivery.customerId());
+        order.setAddressId(delivery.addressId());
+        // Snapshot người nhận từ Customer: không tin thông tin giao hàng do trình duyệt tự gửi.
+        order.setCustomerName(delivery.recipientName());
+        order.setPhone(delivery.phone());
+        order.setAddress(delivery.address());
         order.setNote(request.note());
         order.setStatus("PENDING");
 
@@ -163,6 +171,8 @@ public class OrderService {
 
         return new OrderDetailResponse(
                 order.getId(),
+                order.getCustomerId(),
+                order.getAddressId(),
                 order.getCustomerName(),
                 order.getPhone(),
                 order.getAddress(),

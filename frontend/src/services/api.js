@@ -13,3 +13,8 @@ export const inventoryApi = axios.create({
   baseURL: import.meta.env.VITE_INVENTORY_API_URL || "http://localhost:8084/api",
   timeout: 10000,
 });
+
+export const customerApi = axios.create({
+  baseURL: import.meta.env.VITE_CUSTOMER_API_URL || "http://localhost:8083/api",
+  timeout: 10000,
+});

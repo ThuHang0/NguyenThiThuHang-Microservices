@@ -145,9 +145,13 @@ function OrderDetail({ order, onClose, onUpdated }) {
 
                     <dl className="ad-customer-detail">
                         <div>
-                            <dt>Khách hàng</dt>
+                            <dt>Người nhận</dt>
                             <dd>{order.customerName}</dd>
                         </div>
+                        {order.customerId != null && <div>
+                            <dt>Mã khách / địa chỉ</dt>
+                            <dd>#{order.customerId} / #{order.addressId}</dd>
+                        </div>}
                         <div>
                             <dt>Số điện thoại</dt>
                             <dd>{order.phone}</dd>

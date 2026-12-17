@@ -1,0 +1,192 @@
+{
+  "info": {
+    "name": "Hang Mobile - Order with Customer - Lab05",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chọn customerId đang hoạt động và addressId thuộc khách; productId phải có tồn Inventory. Request tạo đơn sẽ giữ hàng và phát message thật: dùng dữ liệu kiểm thử riêng. Đơn cũ vẫn đọc/hủy với snapshot cũ."
+  },
+  "variable": [
+    {
+      "key": "customerUrl",
+      "value": "http://localhost:8083/api"
+    },
+    {
+      "key": "orderUrl",
+      "value": "http://localhost:8082/api"
+    },
+    {
+      "key": "customerId",
+      "value": "1"
+    },
+    {
+      "key": "addressId",
+      "value": "1"
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Khách đang hoạt động",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers?active=true&size=100",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP đúng\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Địa chỉ thuộc khách",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers/{{customerId}}/addresses",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP đúng\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Tạo đơn với ID khách và địa chỉ",
+      "request": {
+        "method": "POST",
+        "url": "{{orderUrl}}/orders",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"customerId\":{{customerId}},\"addressId\":{{addressId}},\"note\":\"Kiểm thử Lab05\",\"items\":[{\"productId\":{{productId}},\"quantity\":1}]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP đúng\", () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"orderId\", String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Xem ID và snapshot người nhận",
+      "request": {
+        "method": "GET",
+        "url": "{{orderUrl}}/orders/{{orderId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP đúng\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Hủy đơn để hoàn kho",
+      "request": {
+        "method": "PATCH",
+        "url": "{{orderUrl}}/orders/{{orderId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"CANCELLED\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP đúng\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Thiếu mã khách bị chặn",
+      "request": {
+        "method": "POST",
+        "url": "{{orderUrl}}/orders",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"addressId\":{{addressId}},\"items\":[{\"productId\":{{productId}},\"quantity\":1}]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP đúng\", () => pm.expect(pm.response.code).to.be.oneOf([400]));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

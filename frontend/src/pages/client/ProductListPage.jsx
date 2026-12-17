@@ -6,6 +6,7 @@ import { orderService } from "../../services/orderService";
 import { readCart, saveCart } from "../../services/cartService";
 import ProductCard from "../../components/ProductCard";
 import Cart from "../../components/Cart";
+import CustomerDeliveryFields from "../../components/CustomerDeliveryFields";
 
 function cartDetails(cart, products) {
   return cart.map(item => {
@@ -30,6 +31,7 @@ export default function ProductListPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [delivery, setDelivery] = useState(null);
   const submitLock = useRef(false);
   const navigate = useNavigate();
   useEffect(() => { saveCart(cart); }, [cart]);
@@ -86,11 +88,8 @@ export default function ProductListPage() {
     event.preventDefault();
     if (submitLock.current || loading || loadError || !cart.length || items.some(item => item.problem)) return;
     const form = new FormData(event.currentTarget);
-    const customerName = String(form.get("customerName")).trim();
-    const phone = String(form.get("phone")).trim();
-    const address = String(form.get("address")).trim();
-    if (!customerName || !address || !/^[0-9+() -]{9,15}$/.test(phone)) {
-      setError("Vui lòng nhập họ tên, địa chỉ và số điện thoại hợp lệ (9–15 ký tự).");
+    if (!delivery) {
+      setError("Vui lòng chọn khách hàng và địa chỉ giao hàng.");
       return;
     }
     submitLock.current = true;
@@ -109,7 +108,7 @@ export default function ProductListPage() {
         setError("Giá sản phẩm đã thay đổi. Giỏ hàng đã cập nhật giá mới; vui lòng kiểm tra và đặt hàng lại.");
         return;
       }
-      const order = await orderService.create({ customerName, phone, address,
+      const order = await orderService.create({ customerId: delivery.customerId, addressId: delivery.addressId,
         note: String(form.get("note")).trim(),
         items: cart.map(({ productId, quantity }) => ({ productId, quantity })),
       });
@@ -146,14 +145,12 @@ export default function ProductListPage() {
           onRemove={id => setCart(current => current.filter(item => item.productId !== id))} />
         <form className="shop-panel" onSubmit={placeOrder}>
           <h2>Thông tin giao hàng</h2>
+          <CustomerDeliveryFields disabled={submitting} onChange={setDelivery} />
           <fieldset disabled={submitting}>
-            <label>Họ và tên<input name="customerName" autoComplete="name" required maxLength="100" />{fieldErrors.customerName && <span className="shop-field-error">{fieldErrors.customerName}</span>}</label>
-            <label>Số điện thoại<input name="phone" type="tel" autoComplete="tel" required minLength="9" maxLength="15" pattern="[0-9+() \-]{9,15}" title="9–15 ký tự: chữ số, +, ngoặc, khoảng trắng hoặc dấu gạch ngang" />{fieldErrors.phone && <span className="shop-field-error">{fieldErrors.phone}</span>}</label>
-            <label>Địa chỉ nhận hàng<textarea name="address" autoComplete="street-address" rows="2" required maxLength="500" />{fieldErrors.address && <span className="shop-field-error">{fieldErrors.address}</span>}</label>
             <label>Ghi chú (không bắt buộc)<textarea name="note" rows="2" maxLength="1000" /></label>
           </fieldset>
-          {error && <div role="alert" className="shop-alert">{error}{Object.entries(fieldErrors).filter(([key]) => !["customerName", "phone", "address"].includes(key)).map(([key, message]) => <p key={key}>{key}: {String(message)}</p>)}</div>}
-          <button className="shop-button shop-submit" type="submit" disabled={submitting || loading || !!loadError || !cart.length || items.some(item => item.problem)}>{submitting ? "Đang gửi đơn…" : "Đặt hàng"}</button>
+          {error && <div role="alert" className="shop-alert">{error}{Object.entries(fieldErrors).map(([key, message]) => <p key={key}>{({customerId: "Khách hàng", addressId: "Địa chỉ giao hàng", note: "Ghi chú"})[key] || key}: {String(message)}</p>)}</div>}
+          <button className="shop-button shop-submit" type="submit" disabled={submitting || loading || !!loadError || !delivery || !cart.length || items.some(item => item.problem)}>{submitting ? "Đang gửi đơn…" : "Đặt hàng"}</button>
           <p className="shop-muted">Đơn hàng mới sẽ ở trạng thái chờ xác nhận.</p>
         </form>
       </div>

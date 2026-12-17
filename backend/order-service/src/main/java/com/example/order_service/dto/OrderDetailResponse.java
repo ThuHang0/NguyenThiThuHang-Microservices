@@ -6,6 +6,8 @@ import java.util.List;
 
 public record OrderDetailResponse(
         Long id,
+        Long customerId,
+        Long addressId,
         String customerName,
         String phone,
         String address,

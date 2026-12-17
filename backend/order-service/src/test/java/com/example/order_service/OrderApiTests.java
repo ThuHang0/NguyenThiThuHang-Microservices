@@ -44,8 +44,11 @@ class OrderApiTests {
     @MockitoBean
     private RabbitTemplate rabbitTemplate;
     @MockitoBean private com.example.order_service.client.InventoryClient inventoryClient;
+    @MockitoBean private com.example.order_service.client.CustomerClient customerClient;
     @org.junit.jupiter.api.BeforeEach
     void inventoryRules() {
+        org.mockito.Mockito.when(customerClient.delivery(1L, 10L)).thenReturn(
+            new com.example.order_service.client.CustomerClient.DeliverySnapshot(1L, 10L, "Khách kiểm thử", "0901234567", "123 Nguyễn Trãi"));
         org.mockito.Mockito.doAnswer(call -> {
             StockDeductionMessage m=call.getArgument(0);
             if(m.items().stream().anyMatch(i -> i.quantity()>10))
@@ -183,9 +186,8 @@ class OrderApiTests {
     void createOrderAndManageStatus() throws Exception {
         String input = """
                 {
-                  "customerName": "Khách kiểm thử",
-                  "phone": "0901234567",
-                  "address": "123 Nguyễn Trãi",
+                  "customerId": 1,
+                  "addressId": 10,
                   "items": [
                     {"productId": 1, "quantity": 3},
                     {"productId": 2, "quantity": 2}
@@ -322,7 +324,7 @@ class OrderApiTests {
                 call(
                         "POST",
                         "",
-                        input.replace("0901234567", "abc")
+                        input.replace("\"customerId\": 1", "\"customerId\": 0")
                 ).statusCode()
         );
 

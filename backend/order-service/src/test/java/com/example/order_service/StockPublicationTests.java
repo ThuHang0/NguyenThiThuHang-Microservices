@@ -35,6 +35,7 @@ class StockPublicationTests {
     @Autowired OrderRepository repository;
     @Autowired PlatformTransactionManager transactionManager;
     @MockitoBean ProductClient productClient;
+    @MockitoBean com.example.order_service.client.CustomerClient customerClient;
     @MockitoBean com.example.order_service.client.InventoryClient inventoryClient;
     @MockitoBean RabbitTemplate rabbitTemplate;
 
@@ -42,11 +43,13 @@ class StockPublicationTests {
 
     @BeforeEach
     void prepareProducts() {
+        when(customerClient.delivery(1L, 10L)).thenReturn(new com.example.order_service.client.CustomerClient.DeliverySnapshot(
+                1L, 10L, "Khách kiểm tra message", "0901234567", "Địa chỉ kiểm tra"));
         when(productClient.getById(1L)).thenReturn(
                 new ProductResponse(1L, "Điện thoại A", new BigDecimal("100.10"), 10, true));
         when(productClient.getById(2L)).thenReturn(
                 new ProductResponse(2L, "Điện thoại B", new BigDecimal("20.25"), 10, true));
-        request = new OrderRequest("Khách kiểm tra message", "0901234567", "Địa chỉ kiểm tra", null,
+        request = new OrderRequest(1L, 10L, null,
                 List.of(new OrderItemRequest(1L, 3), new OrderItemRequest(2L, 2)));
     }
 
@@ -95,7 +98,7 @@ class StockPublicationTests {
     @Test
     void duplicateProductDoesNotSaveOrPublish() {
         long countBefore = repository.count();
-        var duplicate = new OrderRequest("Khách kiểm tra", "0901234567", "Địa chỉ kiểm tra", null,
+        var duplicate = new OrderRequest(1L, 10L, null,
                 List.of(new OrderItemRequest(1L, 1), new OrderItemRequest(1L, 2)));
 
         assertThrows(ResponseStatusException.class, () -> orders.createOrder(duplicate));
