@@ -1,4 +1,4 @@
-import { formatMoney } from "./ProductCard";
+import { formatMoney } from "../services/formatters";
 import ProductImage from "./ProductImage";
 export default function Cart({ items, onChange, onRemove, disabled }) {
   const total = items.reduce((sum, item) => sum + (item.product?.price || 0) * item.quantity, 0);

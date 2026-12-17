@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { formatMoney } from "../../components/ProductCard";
+import { formatMoney } from "../../services/formatters";
 import InventoryStatusBadge from "../../components/InventoryStatusBadge";
 import { orderService } from "../../services/orderService";
 

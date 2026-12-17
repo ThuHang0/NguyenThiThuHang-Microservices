@@ -137,7 +137,7 @@ Thứ tự triển khai sau phần A:
 - Hiện có hai backend độc lập, một frontend; các package DTO, client, messaging đã được sử dụng đúng vai trò.
 - `.env` của backend/frontend đã được `.gitignore` loại trừ; `.env.example` dùng để hướng dẫn cấu hình. Không đưa mật khẩu thật vào tài liệu.
 - Đã bỏ README mẫu React/Vite, App.css và hai SVG mẫu không còn được import. Đã bỏ `OrderService.save(Long, Order)` và `CatalogService.allProduct()` không còn được controller hoặc test gọi; API hiện có tiếp tục dùng DTO và quy tắc cập nhật trạng thái.
-- Thông tin người dùng giả lập sẽ tập trung trong `frontend/src/services/authService.js` khi làm giao diện. Chưa triển khai Auth Service, JWT, Spring Security hoặc Eureka ở giai đoạn này. Mobile tùy chọn; Scheduler thông báo là phần khuyến khích.
+- Thông tin người dùng giả lập đã tập trung trong `frontend/src/services/authService.js` và hiển thị ở Admin. Chưa triển khai Auth Service, JWT, Spring Security hoặc Eureka ở giai đoạn này. Mobile tùy chọn; Scheduler thông báo là phần khuyến khích.
 
 Phần A hoàn thành ở mức chốt thiết kế và kế hoạch. Sau bước Inventory ở phần B, có 4 service có thể chạy độc lập. Kho và Consumer đã ở Inventory; Order giữ hàng tại Inventory và frontend lấy tồn từ Inventory. Customer và kết quả kho đã tích hợp ở các mốc tiếp theo bên dưới. Word V2 lưu mốc thiết kế phần A. Customer trả `active` để Order kiểm tra khi tích hợp; DELETE khách là ngừng hoạt động, không xóa mã tham chiếu. Chi tiết API/cách chạy ở README gốc.
 
@@ -164,3 +164,9 @@ Order thêm customer_id/address_id nullable cho lịch sử cũ. customerName/ph
 Inventory commit ledger/stock trước, gửi StockResultMessage gồm orderId/operation/result/reason/items qua exchange stock hiện có. Ba routing key stock.deducted, stock.restored, stock.rejected cùng về queue durable hangmobile.order.stock.queue. Inventory đợi publisher confirm và kiểm tra returned message rồi mới ACK command; nếu gửi lỗi, command được broker giao lại và ledger bảo vệ idempotency.
 
 Order kiểm tra snapshot, khóa dòng và lưu trạng thái kho riêng; RELEASED là cuối, phản hồi trừ đến sau hủy không ghi đè trạng thái hoàn. Chỉ giao/hoàn thành khi DEDUCTED. Đơn cũ UNKNOWN cần đối soát, không tự sửa lịch sử. POST /api/orders/{id}/inventory/retry dùng cùng mã đơn; đây là phục hồi thủ công khi command chưa gửi được, chưa phải outbox. Client/Admin tự đọc trạng thái mỗi 5 giây. Chưa có DLQ hay xác thực thật (phạm vi lab).
+
+## 12. Giao diện quản lý Customer và mock user
+
+Admin có route /admin/customers dùng customerService.js gọi CRUD khách và địa chỉ, tìm/lọc/phân trang qua Customer API. Ngừng khách giữ mã tham chiếu; bật lại bằng PUT. Client chọn khách/địa chỉ nghiệp vụ từ API; đổi khách hoặc tải lại xóa lựa chọn trước, hủy request cũ và ngăn phản hồi đến muộn ghi đè dữ liệu mới.
+
+Mock user chỉ nằm tại authService.js, hiển thị username/fullName/role trong Admin để kiểm thử theo Lab05. Không đồng nhất user.id với customerId, không triển khai xác thực/phân quyền thực tế, JWT hay service thứ năm. Frontend tiếp tục dùng cấu trúc thư mục hiện có.

@@ -2302,3 +2302,22 @@
   color: #b32736;
   font-size: 14px;
 }
+.cm-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; }
+.cm-heading h1, .cm-heading h2 { margin-bottom: 8px; }
+.cm-toolbar { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; margin-bottom: 18px; }
+.cm-toolbar label { display: grid; gap: 6px; min-width: 180px; }
+.cm-toolbar input, .cm-toolbar select { padding: 10px 12px; border: 1px solid #ccd8e6; border-radius: 8px; color: #001f3e; background: white; max-width: 100%; font: inherit; }
+.cm-pagination { margin-top: 18px; }
+.cm-address-editor { margin: 20px 0; padding: 20px; background: #f6f9ff; border-radius: 12px; }
+.cm-address-editor .pm-actions { margin-top: 18px; }
+.cm-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.cm-detail dt { color: #63758a; font-size: 14px; }
+.cm-detail dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.cm-page td { overflow-wrap: anywhere; }
+.cm-page table { min-width: 640px; }
+@media (max-width: 750px) {
+  .cm-detail { grid-template-columns: 1fr; }
+  .cm-toolbar label { width: 100%; min-width: 0; }
+  .cm-toolbar input, .cm-toolbar select { width: 100%; }
+  .cm-address-editor { padding: 14px; }
+}

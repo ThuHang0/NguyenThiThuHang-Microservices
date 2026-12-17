@@ -1,6 +1,6 @@
 import { useState } from "react";
 import ProductImage from "./ProductImage";
-export const formatMoney = value => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
+import { formatMoney } from "../services/formatters";
 export default function ProductCard({ product, images, onAdd, disabled }) {
   const [quantity, setQuantity] = useState("1");
   const max = Math.min(product.quantity, 1000);

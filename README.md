@@ -15,7 +15,7 @@ Sinh viên: Nguyễn Thị Thu Hằng. Website bán điện thoại online, phá
 
 Đã chuyển kho và Consumer từ Product sang Inventory. Inventory là nguồn tồn vận hành duy nhất: `available = onHand - reserved`, với `0 <= reserved <= onHand`. Cột `products.quantity` cũ được giữ làm snapshot, không còn cập nhật hoặc dùng để đặt hàng; Product API trả `quantity=null`. Client/Admin ghép catalog Product với tồn Inventory trong lớp services.
 
-Đã tích hợp Customer vào đặt hàng: Client chọn khách/địa chỉ, Order kiểm tra hoạt động và quyền sở hữu địa chỉ bằng RestClient rồi lưu snapshot người nhận. Bước tiếp theo sẽ hoàn thiện trạng thái xử lý kho và khả năng phát lại message. Chưa triển khai Auth Service, JWT hoặc Eureka. Word V2 và hình PNG giữ mốc thiết kế phần A.
+Đã tích hợp Customer vào đặt hàng: Client chọn khách/địa chỉ, Order kiểm tra hoạt động và quyền sở hữu địa chỉ bằng RestClient rồi lưu snapshot người nhận. Đã hiển thị kết quả xử lý kho trên Client/Admin và hỗ trợ gửi lại yêu cầu kho. Đã có tài khoản Admin giả lập tập trung phục vụ Lab05; chưa triển khai Auth Service, JWT hoặc Eureka. Word V2 và hình PNG giữ mốc thiết kế phần A.
 
 ## Cấu hình và chạy lại
 
@@ -105,4 +105,14 @@ Nếu Order đã lưu nhưng chưa phát được command do broker lỗi, Admin
 
 Thử tạm dừng kết quả: chạy Order với `ORDER_STOCK_RESULTS_ENABLED=false`, đặt đơn thử; trạng thái vẫn chờ, kết quả nằm trong `hangmobile.order.stock.queue`. Bỏ biến hoặc đặt `true`, khởi động lại Order rồi kiểm tra đã trừ; hủy đơn để kiểm tra đã giải phóng và tồn phục hồi. Chỉ dùng dữ liệu thử riêng.
 
-Kiểm chứng mốc kết quả kho: 33 test Order và 24 test Inventory đạt; frontend build và lint các file thay đổi đạt. Đã thử RabbitMQ thật trong vhost riêng với Order/Inventory H2: tắt/bật Consumer kết quả, kết quả chờ trong queue rồi cập nhật, tồn 20 → 19 → 20, message lặp không thay đổi tồn; Client/Admin hiển thị đúng. Các phiên thử đã dừng, vhost thử đã xóa, không dùng database thật. Lint toàn frontend vẫn có 4 lỗi cũ tại CustomerDeliveryFields, ProductCard và customerService, ngoài phạm vi thay đổi trạng thái kho.
+Kiểm chứng mốc kết quả kho: 33 test Order và 24 test Inventory đạt; frontend build và lint các file thay đổi đạt. Đã thử RabbitMQ thật trong vhost riêng với Order/Inventory H2: tắt/bật Consumer kết quả, kết quả chờ trong queue rồi cập nhật, tồn 20 → 19 → 20, message lặp không thay đổi tồn; Client/Admin hiển thị đúng. Các phiên thử đã dừng, vhost thử đã xóa, không dùng database thật. Bốn lỗi lint frontend ghi nhận ở mốc này đã được sửa trong bước giao diện khách hàng bên dưới.
+
+## Giao diện khách hàng và tài khoản giả lập – Lab05
+
+Mở **Admin → Khách hàng** tại `/admin/customers`: xem danh sách/chi tiết, tìm tên/điện thoại/email, lọc trạng thái, phân trang 10 khách; thêm/sửa, ngừng hoạt động và bật lại qua biểu mẫu sửa. Phần chi tiết có thêm/sửa/xóa địa chỉ giao hàng. DELETE khách chỉ ngừng hoạt động; địa chỉ đã lưu trong đơn là snapshot, không bị sửa theo Customer. Customer Service phải chạy ở 8083; địa chỉ API vẫn cấu hình qua `VITE_CUSTOMER_API_URL`.
+
+Thông tin tài khoản tại `frontend/src/services/authService.js`: `admin`, vai trò `Admin`, hiển thị trong menu quản trị và ghi rõ **Giả lập**. Không có mật khẩu hoặc cơ chế bảo vệ API ở bước này. Client tiếp tục chọn khách thật đang hoạt động từ Customer; mock user không tự gán customerId/addressId cho đơn.
+
+Đã sửa 4 lỗi lint cũ: chuyển định dạng tiền sang module riêng, bỏ gán thừa trong phân trang khách, chuyển việc reset lựa chọn checkout sang thao tác đổi khách/tải lại. Request cũ được hủy và bỏ qua phản hồi muộn; đổi khách luôn xóa địa chỉ trước đó. Các biểu mẫu có validation, loading, thông báo thành công/lỗi; bảng có cuộn ngang trên màn hình nhỏ.
+
+Kiểm tra mốc này: toàn frontend lint/build đạt, 8 test Customer H2 đạt. Đã thử UI thêm/sửa/ngừng/bật lại khách, thêm địa chỉ, phân trang, tìm theo điện thoại, lựa chọn người nhận, đổi khách nhanh khi request địa chỉ bị trì hoãn và tải lại để xóa lựa chọn cũ; dùng API Customer/H2 riêng, không sửa database thật. Các phần báo cáo Word/Excel tự kiểm thử và kiểm tra chéo sẽ thực hiện sau khi hoàn tất nghiệp vụ; chưa đánh dấu hoàn thành toàn bộ Lab05.

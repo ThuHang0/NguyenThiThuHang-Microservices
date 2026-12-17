@@ -15,22 +15,18 @@ export default function CustomerDeliveryFields({ disabled, onChange }) {
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-    setLoading(true); setError(""); setCustomers([]); setCustomerId("");
-    setAddresses([]); setAddressId(""); onChange(null);
     customerService.getActiveCustomers(controller.signal).then(data => {
       if (!cancelled) setCustomers(data);
     }).catch(() => {
       if (!cancelled) setError("Không tải được khách hàng. Vui lòng thử lại.");
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; controller.abort(); };
-  }, [reload, onChange]);
+  }, [reload]);
 
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-    setAddresses([]); setAddressId(""); setAddressError(""); onChange(null);
-    if (!customerId) { setAddressLoading(false); return () => controller.abort(); }
-    setAddressLoading(true);
+    if (!customerId) return () => controller.abort();
     customerService.getAddresses(customerId, controller.signal).then(data => {
       if (!cancelled) {
         if (!Array.isArray(data)) throw new Error("Invalid addresses");
@@ -40,11 +36,17 @@ export default function CustomerDeliveryFields({ disabled, onChange }) {
       if (!cancelled) setAddressError("Không tải được địa chỉ giao hàng. Vui lòng tải lại thông tin khách hàng.");
     }).finally(() => { if (!cancelled) setAddressLoading(false); });
     return () => { cancelled = true; controller.abort(); };
-  }, [customerId, onChange]);
+  }, [customerId]);
 
   const selectedAddress = addresses.find(address => String(address.id) === addressId && address.customerId === Number(customerId));
   function chooseCustomer(event) {
     onChange(null); setCustomerId(event.target.value); setAddressId(""); setAddresses([]);
+    setAddressError(""); setAddressLoading(Boolean(event.target.value));
+  }
+  function reloadCustomers() {
+    onChange(null); setLoading(true); setError(""); setCustomers([]); setCustomerId("");
+    setAddresses([]); setAddressId(""); setAddressError(""); setAddressLoading(false);
+    setReload(value => value + 1);
   }
   function chooseAddress(event) {
     const id = event.target.value;
@@ -62,7 +64,7 @@ export default function CustomerDeliveryFields({ disabled, onChange }) {
     {loading && <p className="shop-muted" role="status">Đang tải khách hàng...</p>}
     {error && <p className="shop-alert" role="alert">{error}</p>}
     {!loading && !error && !customers.length && <p className="shop-muted">Chưa có khách hàng đang hoạt động để chọn. Vui lòng bổ sung thông tin khách hàng trước khi đặt hàng.</p>}
-    <button type="button" className="shop-text-button" disabled={disabled || loading} onClick={() => setReload(value => value + 1)}>Tải lại thông tin khách hàng</button>
+    <button type="button" className="shop-text-button" disabled={disabled || loading} onClick={reloadCustomers}>Tải lại thông tin khách hàng</button>
     <label>Địa chỉ giao hàng
       <select name="addressId" value={addressId} onChange={chooseAddress} required disabled={disabled || !customerId || addressLoading || !addresses.length}>
         <option value="">Chọn địa chỉ của khách hàng</option>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import { getCurrentUser } from "../services/authService";
 import AdminIcon from "../components/AdminIcon";
 import "../assets/admin.css";
 
@@ -11,6 +12,7 @@ const navigation = [
 ];
 
 export default function AdminLayout() {
+    const currentUser = getCurrentUser();
     const [menuOpen, setMenuOpen] = useState(false);
     const { hash, pathname } = useLocation();
     const active = pathname.startsWith("/admin/products")
@@ -57,6 +59,9 @@ export default function AdminLayout() {
                             <AdminIcon name={item.icon} /><span>{item.label}</span>
                         </Link>
                     ))}
+                    <Link to="/admin/customers" className={pathname === "/admin/customers" ? "is-active" : ""} onClick={() => setMenuOpen(false)}>
+                        <AdminIcon name="users" /><span>Khách hàng</span>
+                    </Link>
                     <Link
                         to="/admin/categories"
                         className={pathname === "/admin/categories" ? "is-active" : ""}
@@ -86,7 +91,7 @@ export default function AdminLayout() {
 
                 <div className="ad-sidebar-bottom">
                     <div className="ad-channel-card"><span className="ad-channel-mark"><AdminIcon name="store" size={22} /></span><strong>Cửa hàng của bạn</strong><p>Khám phá trải nghiệm mua sắm trên Hang Mobile.</p><Link to="/products">Xem cửa hàng <AdminIcon name="eye" size={17} /></Link></div>
-                    <div className="ad-workspace-footer"><span className="ad-avatar">HM</span><div><strong>Hang Mobile</strong><span>Quản lý mỗi ngày, dễ dàng hơn</span></div></div>
+                    <div className="ad-workspace-footer"><span className="ad-avatar">QT</span><div><strong>{currentUser.fullName}</strong><span>{currentUser.username} · {currentUser.role} · Giả lập</span></div></div>
                 </div>
             </aside>
 
