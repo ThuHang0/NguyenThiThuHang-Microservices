@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { formatMoney } from "../../services/formatters";
+import PaymentSummary from "../../components/PaymentSummary";
 import InventoryStatusBadge from "../../components/InventoryStatusBadge";
 import { orderService } from "../../services/orderService";
 
@@ -42,6 +43,7 @@ export default function OrderSuccessPage() {
         <p>Xử lý kho: <InventoryStatusBadge status={current.inventoryStatus} error={current.inventoryError} /></p>
         {current.inventoryError && <p role="alert">{current.inventoryError} Cửa hàng sẽ kiểm tra và xử lý.</p>}
         {["RESERVED", "RELEASE_PENDING"].includes(current.inventoryStatus) && <p>Yêu cầu đang được xử lý. Trạng thái tự cập nhật khi kho phản hồi.</p>}
+        <PaymentSummary order={current} />
         <p>Ghi lại mã đơn hoặc lưu đường dẫn trang này để xem lại.</p>
       </> : <p>{validId ? "Đang tải thông tin đơn hàng…" : "Hãy mở đường dẫn đơn hàng sau khi đặt hàng thành công."}</p>}
       <div className="stock-tracking-actions">

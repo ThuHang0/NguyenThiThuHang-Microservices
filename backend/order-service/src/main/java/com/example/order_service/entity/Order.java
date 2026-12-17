@@ -56,6 +56,23 @@ public class Order {
         if (Objects.equals(inventoryStatus, status) && Objects.equals(inventoryError, error)) return;
         inventoryStatus = status; inventoryError = error; inventoryUpdatedAt = LocalDateTime.now();
     }
+    @Column(nullable=false, length=20, columnDefinition="varchar(20) default 'UNKNOWN'")
+    private String paymentMethod = "UNKNOWN";
+    @Column(nullable=false, length=20, columnDefinition="varchar(20) default 'UNKNOWN'")
+    private String paymentStatus = "UNKNOWN";
+    @Column(precision=15, scale=2)
+    private BigDecimal paidAmount;
+    private LocalDateTime paidAt;
+    private LocalDateTime completedAt;
+    public String getPaymentMethod() { return paymentMethod; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public BigDecimal getPaidAmount() { return paidAmount; }
+    public LocalDateTime getPaidAt() { return paidAt; }
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void initializeCod() { paymentMethod = "COD"; paymentStatus = "UNPAID"; paidAmount = BigDecimal.ZERO; }
+    public void collectCod() { paymentStatus = "PAID"; paidAmount = totalAmount; paidAt = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
+    public void cancelCod() { if ("COD".equals(paymentMethod)) paymentStatus = "CANCELLED"; }
+    public void complete() { status = "COMPLETED"; completedAt = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
     @Column(nullable=false, length=20)
     @NotBlank @Pattern(regexp="PENDING|CONFIRMED|SHIPPING|COMPLETED|CANCELLED")
     private String status = "PENDING";

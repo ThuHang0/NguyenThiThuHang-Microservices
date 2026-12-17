@@ -296,6 +296,12 @@ class OrderApiTests {
                 ).statusCode()
         );
 
+        for (String invalid : new String[] { "{}", "{\"amount\":null}", "{\"amount\":0}", "{\"amount\":-1}", "{\"amount\":1.001}", "{\"amount\":10000000000000}" })
+            assertEquals(400, call("POST", "/" + id + "/payment/cod", invalid).statusCode());
+        assertEquals(404, call("POST", "/9999999999/payment/cod", "{\"amount\":1}").statusCode());
+        assertEquals(409, call("POST", "/" + id + "/payment/cod", "{\"amount\":1}").statusCode());
+        assertEquals(409, call("PATCH", "/" + id + "/status", "{\"status\":\"COMPLETED\"}").statusCode());
+        assertEquals(200, call("POST", "/" + id + "/payment/cod", "{\"amount\":" + stockSnapshot.totalAmount() + "}").statusCode());
         assertEquals(
                 200,
                 call(

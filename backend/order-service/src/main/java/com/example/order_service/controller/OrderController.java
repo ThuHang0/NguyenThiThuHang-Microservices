@@ -70,6 +70,12 @@ public class OrderController {
         return service.updateStatus(id, body.status());
     }
 
+    @PostMapping("/{id}/payment/cod")
+    public OrderDetailResponse collectCod(@PathVariable Long id,
+            @Valid @RequestBody com.example.order_service.dto.CodPaymentRequest body) {
+        return service.collectCod(id, body);
+    }
+
     @PostMapping("/{id}/inventory/retry")
     public OrderDetailResponse retryInventory(@PathVariable Long id) {
         return service.retryInventory(id);

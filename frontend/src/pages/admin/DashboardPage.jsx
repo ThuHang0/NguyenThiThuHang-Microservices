@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import PaymentSummary from "../../components/PaymentSummary";
+import { canCollectCod, isPaidCompleted, paymentLabels } from "../../services/paymentStatus";
 import InventoryStatusBadge from "../../components/InventoryStatusBadge";
 import { canRetryInventory, inventoryLabels } from "../../services/inventoryStatus";
 import AdminIcon from "../../components/AdminIcon";
@@ -29,8 +31,8 @@ function MetricCard({ icon, tone, title, value, note, loading }) {
 }
 
 function RevenueChart({ days, orders }) {
-    const completed = orders.filter(order => order.status === "COMPLETED");
-    const values = days.map(day => completed.filter(order => order.createdAt?.slice(0, 10) === day).reduce((sum, order) => sum + amount(order), 0));
+    const completed = orders.filter(isPaidCompleted);
+    const values = days.map(day => completed.filter(order => order.completedAt?.slice(0, 10) === day).reduce((sum, order) => sum + amount(order), 0));
     const max = Math.max(...values, 1);
     const scale = 10 ** Math.floor(Math.log10(max));
     const ceiling = Math.ceil(max / scale) * scale;
@@ -49,7 +51,7 @@ function RevenueChart({ days, orders }) {
         <path d={line} fill="none" stroke="#0068ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         {values.map((value, i) => <circle key={days[i]} cx={x(i)} cy={y(value)} r="4" fill="white" stroke="#0068ff" strokeWidth="2"><title>{fullDate(days[i])}: {money(value)}</title></circle>)}
         {days.map((day, i) => (i % Math.ceil(days.length / 6) === 0 || i === days.length - 1) && <text key={day} x={x(i)} y={height - 5} textAnchor="middle" fill="#66798b" fontSize="12">{shortDate(day)}</text>)}
-    </svg><figcaption>Giá trị đơn hoàn thành, phân theo ngày tạo đơn. Đơn vị: VNĐ.</figcaption></figure>;
+    </svg><figcaption>Giá trị đơn hoàn thành, phân theo ngày hoàn thành, chỉ gồm COD đã thu đủ tiền. Đơn vị: VNĐ.</figcaption></figure>;
 }
 
 function OrderDetail({ order, onClose, onUpdated }) {
@@ -66,6 +68,18 @@ function OrderDetail({ order, onClose, onUpdated }) {
             dialog.current.close();
         }
     }, [order]);
+
+    const [collection, setCollection] = useState({ orderId: null, amount: "" });
+    const collectedAmount = collection.orderId === order?.id ? collection.amount : "";
+    async function collectCod(event) {
+        event.preventDefault();
+        if (busy || !canCollectCod(order)) return;
+        if (!window.confirm(`Xác nhận đã nhận đủ ${money(order.totalAmount)} tiền mặt cho đơn #${order.id}?`)) return;
+        setBusy(true); setError("");
+        try { onUpdated(await orderService.collectCod(order.id, collectedAmount)); }
+        catch (err) { setError(err.response?.data?.message || "Chưa xác nhận được thu tiền. Hãy tải lại đơn trước khi thử lại."); }
+        finally { setBusy(false); }
+    }
 
     const nextStatuses = {
         PENDING: ["CONFIRMED", "CANCELLED"],
@@ -213,6 +227,19 @@ function OrderDetail({ order, onClose, onUpdated }) {
                     </div>
 
                     <section className="ad-status-actions">
+                        <h3>Thanh toán COD</h3>
+                        <PaymentSummary order={order} />
+                        {canCollectCod(order) && <form className="cod-form" onSubmit={collectCod}>
+                            <label>Số tiền đã thu (VNĐ)
+                                <input type="number" inputMode="decimal" required min="0.01" max="9999999999999.99" step="0.01" value={collectedAmount}
+                                    disabled={busy} onChange={event => setCollection({ orderId: order.id, amount: event.target.value })} />
+                            </label>
+                            <button className="ad-outline-button" type="submit" disabled={busy || !collectedAmount}>Xác nhận đã thu COD</button>
+                            <p>Chỉ ghi nhận sau khi thực tế nhận đủ {money(order.totalAmount)}.</p>
+                        </form>}
+                        {order.status === "SHIPPING" && order.paymentStatus !== "PAID" && <p>Thu đủ tiền COD trước khi hoàn thành đơn.</p>}
+                    </section>
+                    <section className="ad-status-actions">
                         <h3>Cập nhật trạng thái</h3>
 
                         {error && <p className="ad-status-error" role="alert">{error}</p>}
@@ -223,7 +250,7 @@ function OrderDetail({ order, onClose, onUpdated }) {
                                     key={status}
                                     type="button"
                                     className="ad-outline-button"
-                                    disabled={busy || (["SHIPPING", "COMPLETED"].includes(status) && order.inventoryStatus !== "DEDUCTED")}
+                                    disabled={busy || (["SHIPPING", "COMPLETED"].includes(status) && order.inventoryStatus !== "DEDUCTED") || (status === "COMPLETED" && order.paymentStatus !== "PAID")}
                                     onClick={() => changeStatus(status)}
                                 >
                                     {STATUSES[status].label}
@@ -298,8 +325,8 @@ export default function DashboardPage() {
     const products = snapshot.products || [];
     const orders = snapshot.orders || [];
     const periodOrders = orders.filter(order => { const date = order.createdAt?.slice(0, 10); return date >= days[0] && date <= today; });
-    const completedOrders = periodOrders.filter(order => order.status === "COMPLETED");
-    const revenue = completedOrders.reduce((sum, order) => sum + amount(order), 0);
+    const settledOrders = orders.filter(order => isPaidCompleted(order) && order.completedAt.slice(0, 10) >= days[0] && order.completedAt.slice(0, 10) <= today);
+    const revenue = settledOrders.reduce((sum, order) => sum + Number(order.paidAmount), 0);
     const pendingOrders = periodOrders.filter(order => order.status === "PENDING");
     const activeProducts = products.filter(product => product.active);
     const lowStock = activeProducts.filter(product => Number(product.quantity) <= 5);
@@ -316,7 +343,7 @@ export default function DashboardPage() {
 
     function exportOrders() {
         const cell = value => { const text = String(value ?? ""); return `"${(/^[=+@\-\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`; };
-        const rows = [["Mã đơn", "Khách hàng", "Ngày tạo", "Trạng thái", "Xử lý kho", "Tổng tiền (VNĐ)"], ...filteredOrders.map(order => [order.id, order.customerName, order.createdAt, STATUSES[order.status]?.label || order.status, inventoryLabels[order.inventoryStatus] || inventoryLabels.UNKNOWN, order.totalAmount])];
+        const rows = [["Mã đơn", "Khách hàng", "Ngày tạo", "Trạng thái", "Xử lý kho", "Thanh toán", "Tổng tiền (VNĐ)"], ...filteredOrders.map(order => [order.id, order.customerName, order.createdAt, STATUSES[order.status]?.label || order.status, inventoryLabels[order.inventoryStatus] || inventoryLabels.UNKNOWN, paymentLabels[order.paymentStatus] || paymentLabels.UNKNOWN, order.totalAmount])];
         const blob = new Blob(["\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a"); link.href = url; link.download = `hang-mobile-don-hang-${today}.csv`; link.click();
@@ -334,18 +361,18 @@ export default function DashboardPage() {
         <section className="ad-hero" aria-labelledby="admin-hero-title"><div className="ad-hero-copy"><span className="ad-hero-tag"><span />HANG MOBILE BUSINESS</span><h2 id="admin-hero-title">Cửa hàng trong tầm tay.<br />Kinh doanh thêm dễ dàng.</h2><p>Từ chiếc điện thoại đầu tiên đến mỗi đơn hàng mới,<br className="ad-desktop-break" /> mọi thông tin bạn cần đều ở đây.</p><a className="ad-hero-button" href="#orders"><AdminIcon name="bag" size={18} />Theo dõi đơn hàng</a></div><div className="ad-hero-visual" aria-hidden="true"><div className="ad-hero-orbit ad-orbit-one" /><div className="ad-hero-orbit ad-orbit-two" /><div className="ad-floating-tile ad-float-bag"><AdminIcon name="bag" size={25} /></div><div className="ad-hero-phone"><div className="ad-phone-island" /><div className="ad-phone-orb" /><div className="ad-phone-orb ad-phone-orb-two" /><span className="ad-phone-brand">hangmobile.</span><div className="ad-phone-home" /></div><div className="ad-hero-receipt"><span className="ad-receipt-icon"><AdminIcon name="store" size={20} /></span><div><small>ĐIỆN THOẠI ĐANG BÁN</small><strong>{snapshot.loading ? "…" : productValue(number(activeProducts.length))}<span> sản phẩm</span></strong></div><span className="ad-receipt-check"><AdminIcon name="check" size={15} /></span></div><div className="ad-floating-tile ad-float-check"><AdminIcon name="check" size={22} /></div><span className="ad-hero-spark ad-spark-one" /><span className="ad-hero-spark ad-spark-two" /></div></section>
 
         <section className="ad-metrics" aria-label="Chỉ số cửa hàng" aria-busy={snapshot.loading}>
-            <MetricCard icon="money" tone="blue" title="Giá trị đơn hoàn thành" value={orderValue(money(revenue))} note={`${number(completedOrders.length)} đơn hoàn thành trong ${period} ngày`} loading={snapshot.loading} />
+            <MetricCard icon="money" tone="blue" title="Doanh thu COD" value={orderValue(money(revenue))} note={`${number(settledOrders.length)} đơn hoàn thành đã thu tiền trong ${period} ngày`} loading={snapshot.loading} />
             <MetricCard icon="bag" tone="indigo" title="Tổng đơn hàng" value={orderValue(number(periodOrders.length))} note={`Từ ${shortDate(days[0])} đến ${shortDate(today)}`} loading={snapshot.loading} />
             <MetricCard icon="clock" tone="orange" title="Đơn chờ xác nhận" value={orderValue(number(pendingOrders.length))} note={`Trong khoảng ${period} ngày đã chọn`} loading={snapshot.loading} />
             <MetricCard icon="phone" tone="green" title="Điện thoại đang bán" value={productValue(number(activeProducts.length))} note={snapshot.products === null ? "Chưa tải được danh sách sản phẩm" : `${number(inStock)} sản phẩm còn trong kho`} loading={snapshot.loading} />
         </section>
 
         <div className="ad-analytics-grid">
-            <section className="ad-panel ad-revenue-panel"><div className="ad-panel-heading"><div><h2>Nhịp kinh doanh</h2><p>Giá trị đơn hàng đã hoàn thành</p></div><span className="ad-chart-key"><span />Giá trị đơn</span></div><div className="ad-revenue-summary"><strong>{snapshot.loading ? "…" : orderValue(money(revenue))}</strong><span>{period} ngày qua</span></div>{snapshot.loading ? <div className="ad-chart-empty"><p>Đang tổng hợp dữ liệu…</p></div> : snapshot.orders === null ? <div className="ad-chart-empty"><p>Chưa thể hiển thị biểu đồ đơn hàng.</p></div> : <RevenueChart days={days} orders={periodOrders} />}</section>
+            <section className="ad-panel ad-revenue-panel"><div className="ad-panel-heading"><div><h2>Nhịp kinh doanh</h2><p>Giá trị đơn hàng đã hoàn thành</p></div><span className="ad-chart-key"><span />Giá trị đơn</span></div><div className="ad-revenue-summary"><strong>{snapshot.loading ? "…" : orderValue(money(revenue))}</strong><span>{period} ngày qua</span></div>{snapshot.loading ? <div className="ad-chart-empty"><p>Đang tổng hợp dữ liệu…</p></div> : snapshot.orders === null ? <div className="ad-chart-empty"><p>Chưa thể hiển thị biểu đồ đơn hàng.</p></div> : <RevenueChart days={days} orders={settledOrders} />}</section>
             <section className="ad-panel ad-status-panel"><div className="ad-panel-heading"><div><h2>Trạng thái đơn hàng</h2><p>Mỗi đơn hàng, một hành trình</p></div><span className="ad-panel-heading-icon"><AdminIcon name="bag" size={19} /></span></div><div className="ad-donut-layout"><div className="ad-donut" style={{ background: donutStops ? `conic-gradient(${donutStops})` : "#edf2f8" }} role="img" aria-label={snapshot.orders === null ? "Chưa tải được trạng thái đơn hàng" : statusCounts.map(status => `${status.label}: ${status.count}`).join(", ")}><div><strong>{snapshot.loading ? "…" : orderValue(number(periodOrders.length))}</strong><span>đơn hàng</span></div></div><div className="ad-status-legend">{statusCounts.map(status => <div key={status.key}><span className="ad-legend-label"><i style={{ background: status.color }} />{status.label}</span><strong>{snapshot.loading ? "…" : orderValue(number(status.count))}</strong></div>)}</div></div></section>
         </div>
 
-        <section className="ad-panel ad-orders-panel" id="orders"><div className="ad-panel-heading"><div><h2>Đơn hàng gần đây <span className="ad-count-chip">{orderValue(filteredOrders.length)}</span></h2><p>Theo dõi và xem chi tiết từng đơn hàng của cửa hàng.</p></div><button className="ad-outline-button" onClick={exportOrders} disabled={snapshot.loading || !filteredOrders.length}><AdminIcon name="download" size={17} />Xuất danh sách</button></div><div className="ad-table-toolbar"><label className="ad-search"><AdminIcon name="search" size={18} /><input type="search" value={orderSearch} onChange={event => setOrderSearch(event.target.value)} placeholder="Tìm mã đơn, tên hoặc số điện thoại…" aria-label="Tìm kiếm đơn hàng" /></label><label className="ad-select-wrap"><select value={orderStatus} onChange={event => setOrderStatus(event.target.value)} aria-label="Lọc trạng thái đơn hàng"><option value="">Tất cả trạng thái</option>{Object.entries(STATUSES).map(([key, info]) => <option key={key} value={key}>{info.label}</option>)}</select><AdminIcon name="chevron" size={16} /></label></div><div className="ad-table-scroll"><table className="ad-table"><thead><tr><th>Mã đơn hàng</th><th>Khách hàng</th><th>Ngày đặt</th><th>Trạng thái</th><th>Xử lý kho</th><th className="ad-align-right">Giá trị đơn</th><th><span className="ad-sr-only">Chi tiết</span></th></tr></thead><tbody>{(showAllOrders ? filteredOrders : filteredOrders.slice(0, 5)).map(order => <tr key={order.id}><td><button className="ad-order-id" onClick={() => setSelectedOrder(order)}>#{String(order.id).padStart(4, "0")}</button></td><td><div className="ad-customer-cell"><span className="ad-customer-avatar">{order.customerName?.trim().split(/\s+/).at(-1)?.slice(0, 1).toUpperCase() || "K"}</span><div><strong>{order.customerName}</strong><small>{order.phone}</small></div></div></td><td><span>{fullDate(order.createdAt)}</span><small>{order.createdAt?.slice(11, 16)}</small></td><td><StatusBadge status={order.status} /></td><td><InventoryStatusBadge status={order.inventoryStatus} error={order.inventoryError} /></td><td className="ad-align-right"><strong>{money(order.totalAmount)}</strong></td><td><button className="ad-icon-button" onClick={() => setSelectedOrder(order)} aria-label={`Xem đơn hàng ${order.id}`}><AdminIcon name="eye" size={18} /></button></td></tr>)}{!filteredOrders.length && <tr><td colSpan="7"><div className="ad-empty-state"><span><AdminIcon name="bag" size={27} /></span><strong>{snapshot.loading ? "Đang tải đơn hàng…" : snapshot.orders === null ? "Chưa tải được đơn hàng" : "Chưa có đơn hàng phù hợp"}</strong><p>{snapshot.orders === null ? "Chọn Làm mới dữ liệu để thử lại." : "Các đơn hàng trong khoảng thời gian đã chọn sẽ xuất hiện tại đây."}</p></div></td></tr>}</tbody></table></div><div className="ad-table-footer"><span>Hiển thị {Math.min(filteredOrders.length, showAllOrders ? filteredOrders.length : 5)} / {filteredOrders.length} đơn hàng</span>{filteredOrders.length > 5 && <button className="ad-text-button" onClick={() => setShowAllOrders(!showAllOrders)}>{showAllOrders ? "Thu gọn danh sách" : "Xem tất cả đơn hàng"}</button>}</div></section>
+        <section className="ad-panel ad-orders-panel" id="orders"><div className="ad-panel-heading"><div><h2>Đơn hàng gần đây <span className="ad-count-chip">{orderValue(filteredOrders.length)}</span></h2><p>Theo dõi và xem chi tiết từng đơn hàng của cửa hàng.</p></div><button className="ad-outline-button" onClick={exportOrders} disabled={snapshot.loading || !filteredOrders.length}><AdminIcon name="download" size={17} />Xuất danh sách</button></div><div className="ad-table-toolbar"><label className="ad-search"><AdminIcon name="search" size={18} /><input type="search" value={orderSearch} onChange={event => setOrderSearch(event.target.value)} placeholder="Tìm mã đơn, tên hoặc số điện thoại…" aria-label="Tìm kiếm đơn hàng" /></label><label className="ad-select-wrap"><select value={orderStatus} onChange={event => setOrderStatus(event.target.value)} aria-label="Lọc trạng thái đơn hàng"><option value="">Tất cả trạng thái</option>{Object.entries(STATUSES).map(([key, info]) => <option key={key} value={key}>{info.label}</option>)}</select><AdminIcon name="chevron" size={16} /></label></div><div className="ad-table-scroll"><table className="ad-table"><thead><tr><th>Mã đơn hàng</th><th>Khách hàng</th><th>Ngày đặt</th><th>Trạng thái</th><th>Xử lý kho</th><th>Thanh toán</th><th className="ad-align-right">Giá trị đơn</th><th><span className="ad-sr-only">Chi tiết</span></th></tr></thead><tbody>{(showAllOrders ? filteredOrders : filteredOrders.slice(0, 5)).map(order => <tr key={order.id}><td><button className="ad-order-id" onClick={() => setSelectedOrder(order)}>#{String(order.id).padStart(4, "0")}</button></td><td><div className="ad-customer-cell"><span className="ad-customer-avatar">{order.customerName?.trim().split(/\s+/).at(-1)?.slice(0, 1).toUpperCase() || "K"}</span><div><strong>{order.customerName}</strong><small>{order.phone}</small></div></div></td><td><span>{fullDate(order.createdAt)}</span><small>{order.createdAt?.slice(11, 16)}</small></td><td><StatusBadge status={order.status} /></td><td><InventoryStatusBadge status={order.inventoryStatus} error={order.inventoryError} /></td><td>{paymentLabels[order.paymentStatus] || paymentLabels.UNKNOWN}</td><td className="ad-align-right"><strong>{money(order.totalAmount)}</strong></td><td><button className="ad-icon-button" onClick={() => setSelectedOrder(order)} aria-label={`Xem đơn hàng ${order.id}`}><AdminIcon name="eye" size={18} /></button></td></tr>)}{!filteredOrders.length && <tr><td colSpan="8"><div className="ad-empty-state"><span><AdminIcon name="bag" size={27} /></span><strong>{snapshot.loading ? "Đang tải đơn hàng…" : snapshot.orders === null ? "Chưa tải được đơn hàng" : "Chưa có đơn hàng phù hợp"}</strong><p>{snapshot.orders === null ? "Chọn Làm mới dữ liệu để thử lại." : "Các đơn hàng trong khoảng thời gian đã chọn sẽ xuất hiện tại đây."}</p></div></td></tr>}</tbody></table></div><div className="ad-table-footer"><span>Hiển thị {Math.min(filteredOrders.length, showAllOrders ? filteredOrders.length : 5)} / {filteredOrders.length} đơn hàng</span>{filteredOrders.length > 5 && <button className="ad-text-button" onClick={() => setShowAllOrders(!showAllOrders)}>{showAllOrders ? "Thu gọn danh sách" : "Xem tất cả đơn hàng"}</button>}</div></section>
 
         <div className="ad-catalog-grid"><section className="ad-panel ad-catalog-panel" id="catalog"><div className="ad-panel-heading"><div><h2>Điện thoại tại cửa hàng</h2><p>Danh sách sản phẩm và số lượng hiện có.</p></div><span className="ad-panel-heading-icon"><AdminIcon name="phone" size={20} /></span></div><div className="ad-table-toolbar"><label className="ad-search"><AdminIcon name="search" size={18} /><input type="search" placeholder="Tìm tên điện thoại…" aria-label="Tìm kiếm điện thoại" value={productSearch} onChange={event => setProductSearch(event.target.value)} /></label><label className="ad-select-wrap"><select aria-label="Lọc tồn kho" value={stockFilter} onChange={event => setStockFilter(event.target.value)}><option value="">Tất cả sản phẩm</option><option value="active">Đang kinh doanh</option><option value="low">Tồn kho thấp (≤ 5)</option><option value="out">Đã hết hàng</option></select><AdminIcon name="chevron" size={16} /></label></div><div className="ad-table-scroll"><table className="ad-table"><thead><tr><th>Sản phẩm</th><th className="ad-align-right">Giá bán</th><th className="ad-align-right">Tồn kho</th><th>Trạng thái</th></tr></thead><tbody>{(showAllProducts ? filteredProducts : filteredProducts.slice(0, 5)).map((product, i) => <tr key={product.id}><td><div className="ad-product-cell"><span className={`ad-product-thumb ad-product-thumb-${i % 3}`}><AdminIcon name="phone" size={28} /></span><div><strong>{product.name}</strong><small>Mã sản phẩm #{String(product.id).padStart(3, "0")}</small></div></div></td><td className="ad-align-right"><strong>{money(product.price)}</strong></td><td className={`ad-align-right ${product.active && product.quantity <= 5 ? "ad-low-stock-text" : ""}`}>{number(product.quantity)}</td><td><span className={`ad-product-state ${!product.active ? "is-hidden" : product.quantity === 0 ? "is-out" : ""}`}>{!product.active ? "Ngừng bán" : product.quantity === 0 ? "Hết hàng" : "Đang bán"}</span></td></tr>)}{!filteredProducts.length && <tr><td colSpan="4"><div className="ad-empty-state"><span><AdminIcon name="phone" size={27} /></span><strong>{snapshot.loading ? "Đang tải sản phẩm…" : snapshot.products === null ? "Chưa tải được sản phẩm" : "Chưa có sản phẩm phù hợp"}</strong><p>Danh sách sẽ cập nhật khi bạn làm mới dữ liệu.</p></div></td></tr>}</tbody></table></div><div className="ad-table-footer"><span>{filteredProducts.length} sản phẩm</span>{filteredProducts.length > 5 && <button className="ad-text-button" onClick={() => setShowAllProducts(!showAllProducts)}>{showAllProducts ? "Thu gọn" : "Xem tất cả sản phẩm"}</button>}</div></section>
 

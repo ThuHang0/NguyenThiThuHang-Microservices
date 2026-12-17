@@ -116,3 +116,15 @@ Thông tin tài khoản tại `frontend/src/services/authService.js`: `admin`, v
 Đã sửa 4 lỗi lint cũ: chuyển định dạng tiền sang module riêng, bỏ gán thừa trong phân trang khách, chuyển việc reset lựa chọn checkout sang thao tác đổi khách/tải lại. Request cũ được hủy và bỏ qua phản hồi muộn; đổi khách luôn xóa địa chỉ trước đó. Các biểu mẫu có validation, loading, thông báo thành công/lỗi; bảng có cuộn ngang trên màn hình nhỏ.
 
 Kiểm tra mốc này: toàn frontend lint/build đạt, 8 test Customer H2 đạt. Đã thử UI thêm/sửa/ngừng/bật lại khách, thêm địa chỉ, phân trang, tìm theo điện thoại, lựa chọn người nhận, đổi khách nhanh khi request địa chỉ bị trì hoãn và tải lại để xóa lựa chọn cũ; dùng API Customer/H2 riêng, không sửa database thật. Các phần báo cáo Word/Excel tự kiểm thử và kiểm tra chéo sẽ thực hiện sau khi hoàn tất nghiệp vụ; chưa đánh dấu hoàn thành toàn bộ Lab05.
+
+## Thanh toán COD và hoàn thành – Lab05
+
+Đơn mới dùng `paymentMethod=COD`, `paymentStatus=UNPAID`, `paidAmount=0`. Client hiển thị trả tiền mặt khi nhận hàng; Admin mở chi tiết đơn đang `SHIPPING` và kho `DEDUCTED`, nhập số tiền thực tế rồi chọn **Xác nhận đã thu COD**. Chỉ khi số tiền bằng tổng tiền đã lưu, Order mới ghi `PAID`, `paidAmount`, `paidAt`; sau đó cho chuyển `COMPLETED` và lưu `completedAt`.
+
+API: POST `/api/orders/{id}/payment/cod` với `{"amount":19990000}`. Số tiền dương, tối đa 13 chữ số nguyên/2 số thập phân; dữ liệu sai 400, không có đơn 404, sai số tiền hoặc chưa đủ điều kiện 409. Khóa dòng và transaction ngăn xác nhận đồng thời tạo hai lần thu; gửi lại cùng số tiền giữ nguyên thời điểm. Thu tiền/hoàn thành không phát thêm yêu cầu trừ kho. Đơn hủy trước giao hàng có thanh toán `CANCELLED`, không thu tiền; luồng này không xử lý hoàn tiền.
+
+Khởi động lại Order để bổ sung cột (`ddl-auto=update`); SQL tương đương tại [order_cod_migration.sql](database/order_cod_migration.sql). Đơn cũ giữ `UNKNOWN`, không tự gán đã thanh toán hoặc ngày hoàn thành; cần đối soát riêng, không dùng chúng để thử luồng COD mới. Không tạo Payment Service hoặc tích hợp cổng thanh toán thật; đây là ghi nhận tiền mặt trong Order.
+
+Client/Admin hiển thị trạng thái, số tiền và thời điểm thu/hoàn thành. Doanh thu chỉ tính đơn COD đã thu đủ tiền và hoàn thành, phân theo ngày hoàn thành; đơn cũ chưa đối soát không được tính như doanh thu đã thu. Collection OrderCustomer có nhóm COD để thử lại. Frontend có test điều kiện hiển thị/doanh thu: `node --test src/services/paymentStatus.test.js`.
+
+Kiểm chứng COD: 41 test Order đạt (gồm số tiền sai/validation, điều kiện giao hàng/kho, rollback, xác nhận đồng thời và lặp, đơn cũ UNKNOWN); frontend lint/build và 2 test doanh thu/điều kiện thu đạt. Đã thử nút thu COD → hoàn thành trên Admin, xác nhận Client hiển thị tiền/thời điểm, doanh thu 19.990.000đ và tồn chỉ trừ một lần. Gửi lại xác nhận giữ nguyên paidAt/completedAt; hủy một đơn thử khác giải phóng kho và không thu tiền. Phiên kiểm thử dùng H2/vhost RabbitMQ riêng, không dùng database thật.

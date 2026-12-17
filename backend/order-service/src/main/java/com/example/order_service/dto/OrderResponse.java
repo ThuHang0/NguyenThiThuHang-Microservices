@@ -8,5 +8,10 @@ public record OrderResponse(
         String inventoryStatus,
         String inventoryError,
         java.time.LocalDateTime inventoryUpdatedAt,
+        String paymentMethod,
+        String paymentStatus,
+        BigDecimal paidAmount,
+        java.time.LocalDateTime paidAt,
+        java.time.LocalDateTime completedAt,
         String status
 ) {}

@@ -54,6 +54,7 @@ public class OrderService {
     @Transactional
     public OrderResponse createOrder(OrderRequest request) {
         Order order = new Order();
+        order.initializeCod();
 
         var delivery = customerClient.delivery(request.customerId(), request.addressId());
         order.setCustomerId(delivery.customerId());
@@ -152,6 +153,7 @@ public class OrderService {
                 savedOrder.getId(),
                 savedOrder.getTotalAmount(),
                 savedOrder.getInventoryStatus(), savedOrder.getInventoryError(), savedOrder.getInventoryUpdatedAt(),
+                savedOrder.getPaymentMethod(), savedOrder.getPaymentStatus(), savedOrder.getPaidAmount(), savedOrder.getPaidAt(), savedOrder.getCompletedAt(),
                 savedOrder.getStatus());
     }
 
@@ -180,6 +182,7 @@ public class OrderService {
                 order.getAddress(),
                 order.getNote(),
                 order.getInventoryStatus(), order.getInventoryError(), order.getInventoryUpdatedAt(),
+                order.getPaymentMethod(), order.getPaymentStatus(), order.getPaidAmount(), order.getPaidAt(), order.getCompletedAt(),
                 order.getStatus(),
                 order.getCreatedAt(),
                 order.getTotalAmount(),
@@ -218,6 +221,7 @@ public class OrderService {
                     order.getId(),
                     order.getTotalAmount(),
                     order.getInventoryStatus(), order.getInventoryError(), order.getInventoryUpdatedAt(),
+                    order.getPaymentMethod(), order.getPaymentStatus(), order.getPaidAmount(), order.getPaidAt(), order.getCompletedAt(),
                     order.getStatus());
         }
 
@@ -242,11 +246,21 @@ public class OrderService {
                     "Không thể chuyển từ " + current + " sang " + status);
         }
 
-        if ("CANCELLED".equals(status)) inventoryClient.checkCancellation(order.getId());
+        if ("CANCELLED".equals(status)) {
+            if ("PAID".equals(order.getPaymentStatus()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn đã thu tiền; không hủy qua luồng COD chưa thanh toán");
+            inventoryClient.checkCancellation(order.getId());
+            order.cancelCod();
+        }
+        if ("COMPLETED".equals(status) && (!"COD".equals(order.getPaymentMethod())
+                || !"PAID".equals(order.getPaymentStatus()) || order.getPaidAt() == null
+                || order.getPaidAmount() == null || order.getPaidAmount().compareTo(order.getTotalAmount()) != 0))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phải xác nhận thu đủ tiền COD trước khi hoàn thành đơn");
         if (("SHIPPING".equals(status) || "COMPLETED".equals(status)) && !"DEDUCTED".equals(order.getInventoryStatus()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chưa trừ kho thành công, chưa thể giao hàng");
         if ("CANCELLED".equals(status)) order.updateInventory("RELEASE_PENDING", null);
-        order.setStatus(status);
+        if ("COMPLETED".equals(status)) order.complete();
+        else order.setStatus(status);
         Order saved = repository.save(order);
 
         if ("CANCELLED".equals(status)) {
@@ -261,7 +275,28 @@ public class OrderService {
                 saved.getId(),
                 saved.getTotalAmount(),
                 saved.getInventoryStatus(), saved.getInventoryError(), saved.getInventoryUpdatedAt(),
+                saved.getPaymentMethod(), saved.getPaymentStatus(), saved.getPaidAmount(), saved.getPaidAt(), saved.getCompletedAt(),
                 saved.getStatus());
+    }
+
+    public OrderDetailResponse collectCod(Long id, com.example.order_service.dto.CodPaymentRequest request) {
+        Order order = repository.findByIdForStatusUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        if (!"COD".equals(order.getPaymentMethod()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn cũ chưa đối soát hoặc không dùng COD");
+        if (request.amount().compareTo(order.getTotalAmount()) != 0)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Số tiền thu phải bằng tổng tiền đã lưu của đơn hàng");
+        if ("PAID".equals(order.getPaymentStatus())) {
+            if (!Set.of("SHIPPING", "COMPLETED").contains(order.getStatus()) || order.getPaidAt() == null
+                    || order.getPaidAmount() == null || order.getPaidAmount().compareTo(request.amount()) != 0)
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Thông tin thanh toán cần được đối soát");
+            return toDetailResponse(order);
+        }
+        if (!"SHIPPING".equals(order.getStatus()) || !"UNPAID".equals(order.getPaymentStatus())
+                || !"DEDUCTED".equals(order.getInventoryStatus()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ thu COD khi đơn đang giao và đã trừ kho thành công");
+        order.collectCod();
+        return toDetailResponse(order);
     }
 
     public OrderDetailResponse retryInventory(Long id) {

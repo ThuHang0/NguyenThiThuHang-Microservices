@@ -143,6 +143,7 @@ class StockPublicationTests {
         stockResults.accept(new com.example.order_service.dto.StockResultMessage(order.id(), "DEDUCT", "DEDUCTED", null,
                 List.of(new com.example.order_service.dto.StockResultMessage.Item(1L, 3), new com.example.order_service.dto.StockResultMessage.Item(2L, 2))));
         orders.updateStatus(order.id(), "SHIPPING");
+        orders.collectCod(order.id(), new com.example.order_service.dto.CodPaymentRequest(order.totalAmount()));
         orders.updateStatus(order.id(), "COMPLETED");
         clearInvocations(rabbitTemplate);
         assertThrows(ResponseStatusException.class, () -> orders.updateStatus(order.id(), "CANCELLED"));
@@ -310,5 +311,98 @@ class StockPublicationTests {
             a.get(10, java.util.concurrent.TimeUnit.SECONDS); b.get(10, java.util.concurrent.TimeUnit.SECONDS);
         } finally { threads.shutdownNow(); }
         assertEquals("RELEASE_PENDING", orders.getDetail(order.id()).inventoryStatus());
+    }
+
+    private Long shippingOrder() {
+        var order = orders.createOrder(request);
+        stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED"));
+        orders.updateStatus(order.id(), "CONFIRMED");
+        orders.updateStatus(order.id(), "SHIPPING");
+        return order.id();
+    }
+    private com.example.order_service.dto.CodPaymentRequest payment(Long id) {
+        return new com.example.order_service.dto.CodPaymentRequest(orders.getDetail(id).totalAmount());
+    }
+    @Test void newOrderIsUnpaidCodAndCancelledOrderNeverCollects() {
+        var created = orders.createOrder(request);
+        assertEquals("COD", created.paymentMethod()); assertEquals("UNPAID", created.paymentStatus());
+        assertEquals(0, created.paidAmount().signum()); assertNull(created.paidAt()); assertNull(created.completedAt());
+        assertThrows(ResponseStatusException.class, () -> orders.collectCod(created.id(), payment(created.id())));
+        orders.updateStatus(created.id(), "CONFIRMED");
+        assertThrows(ResponseStatusException.class, () -> orders.collectCod(created.id(), payment(created.id())));
+        orders.updateStatus(created.id(), "CANCELLED");
+        assertEquals("CANCELLED", orders.getDetail(created.id()).paymentStatus());
+        assertThrows(ResponseStatusException.class, () -> orders.collectCod(created.id(), payment(created.id())));
+    }
+    @Test void completionRequiresFullCodPaymentAndStoresCompletionTime() {
+        Long id = shippingOrder();
+        assertEquals(409, assertThrows(ResponseStatusException.class, () -> orders.updateStatus(id, "COMPLETED")).getStatusCode().value());
+        assertEquals("SHIPPING", orders.getDetail(id).status());
+        clearInvocations(rabbitTemplate);
+        var paid = orders.collectCod(id, payment(id));
+        assertEquals("PAID", paid.paymentStatus()); assertNotNull(paid.paidAt()); assertEquals(paid.totalAmount(), paid.paidAmount());
+        assertEquals("SHIPPING", paid.status()); assertNull(paid.completedAt());
+        var completed = orders.updateStatus(id, "COMPLETED");
+        assertNotNull(completed.completedAt()); assertEquals("PAID", completed.paymentStatus());
+        assertFalse(completed.completedAt().isBefore(completed.paidAt()));
+        verifyNoInteractions(rabbitTemplate); // Thu tiền/hoàn thành không trừ hay hoàn kho lần nữa.
+    }
+    @Test void wrongAmountCannotChangePaymentOrCompleteOrder() {
+        Long id = shippingOrder();
+        var request = new com.example.order_service.dto.CodPaymentRequest(payment(id).amount().subtract(BigDecimal.ONE));
+        assertEquals(409, assertThrows(ResponseStatusException.class, () -> orders.collectCod(id, request)).getStatusCode().value());
+        assertEquals("UNPAID", orders.getDetail(id).paymentStatus()); assertNull(orders.getDetail(id).paidAt());
+        orders.collectCod(id, payment(id));
+        assertThrows(ResponseStatusException.class, () -> orders.collectCod(id, request));
+        assertEquals(payment(id).amount(), orders.getDetail(id).paidAmount());
+    }
+    @Test void duplicateCollectionAndCompletionKeepOriginalTimestamps() {
+        Long id = shippingOrder();
+        var paid = orders.collectCod(id, payment(id));
+        var duplicate = orders.collectCod(id, payment(id));
+        assertEquals(paid.paidAt(), duplicate.paidAt());
+        var completed = orders.updateStatus(id, "COMPLETED");
+        var replay = orders.updateStatus(id, "COMPLETED");
+        assertEquals(completed.completedAt(), replay.completedAt());
+        assertEquals(paid.paidAt(), orders.collectCod(id, payment(id)).paidAt());
+        assertThrows(ResponseStatusException.class, () -> orders.updateStatus(id, "CANCELLED"));
+    }
+    @Test void simultaneousCodRequestsRecordOneCollection() throws Exception {
+        Long id = shippingOrder(); var request = payment(id);
+        var threads = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var a = threads.submit(() -> { gate.await(); return orders.collectCod(id, request); });
+            var b = threads.submit(() -> { gate.await(); return orders.collectCod(id, request); });
+            gate.countDown();
+            var first = a.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            var second = b.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(first.paidAt(), second.paidAt()); assertEquals(first.paidAmount(), second.paidAmount());
+        } finally { threads.shutdownNow(); }
+    }
+    @Test void paymentRollbackDoesNotLeavePaidFlag() {
+        Long id = shippingOrder();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            orders.collectCod(id, payment(id)); status.setRollbackOnly();
+        });
+        assertEquals("UNPAID", orders.getDetail(id).paymentStatus()); assertNull(orders.getDetail(id).paidAt());
+        assertThrows(ResponseStatusException.class, () -> orders.updateStatus(id, "COMPLETED"));
+    }
+    @Test void unknownLegacyPaymentIsNotInvented() {
+        Long id = shippingOrder();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            var jdbc = new org.springframework.jdbc.core.JdbcTemplate(
+                ((org.springframework.orm.jpa.JpaTransactionManager) transactionManager).getDataSource());
+            jdbc.update("update orders set payment_method='UNKNOWN', payment_status='UNKNOWN', paid_amount=null where id=?", id);
+        });
+        assertEquals("UNKNOWN", orders.getDetail(id).paymentStatus());
+        assertThrows(ResponseStatusException.class, () -> orders.collectCod(id, payment(id)));
+        assertThrows(ResponseStatusException.class, () -> orders.updateStatus(id, "COMPLETED"));
+    }
+    @Test void cannotCollectWhenStockHasBeenReleased() {
+        Long id = shippingOrder();
+        stockResults.accept(result(id, "RESTORE", "RELEASED"));
+        assertThrows(ResponseStatusException.class, () -> orders.collectCod(id, payment(id)));
+        assertEquals("UNPAID", orders.getDetail(id).paymentStatus());
     }
 }

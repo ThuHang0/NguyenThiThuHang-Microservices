@@ -28,6 +28,10 @@
     {
       "key": "orderId",
       "value": ""
+    },
+    {
+      "key": "orderTotal",
+      "value": ""
     }
   ],
   "item": [
@@ -204,6 +208,142 @@
         "header": [],
         "description": "Chỉ dùng khi trạng thái kho đang chờ/lỗi và đã kiểm tra Inventory/RabbitMQ; không tạo đơn mới."
       }
+    },
+    {
+      "name": "COD - Thu tiền và hoàn thành (dùng đơn mới riêng)",
+      "description": "Chọn orderId của đơn COD mới. Chờ inventoryStatus=DEDUCTED trước khi chuyển giao hàng. orderTotal lấy từ GET, không nhập giá tự tính. Không chạy trên đơn thật để thử nghiệm.",
+      "item": [
+        {
+          "name": "1 - Đọc đơn mới và lấy tổng tiền đã lưu",
+          "request": {
+            "method": "GET",
+            "url": "{{orderUrl}}/orders/{{orderId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đọc đơn thành công\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"orderTotal\", pm.response.json().totalAmount);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 - Xác nhận đơn",
+          "request": {
+            "method": "PATCH",
+            "url": "{{orderUrl}}/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"CONFIRMED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3 - Giao hàng (kho phải DEDUCTED)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{orderUrl}}/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"SHIPPING\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4 - Ghi nhận đã thu đủ COD",
+          "request": {
+            "method": "POST",
+            "url": "{{orderUrl}}/orders/{{orderId}}/payment/cod",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":{{orderTotal}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5 - Hoàn thành sau thu tiền",
+          "request": {
+            "method": "PATCH",
+            "url": "{{orderUrl}}/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"COMPLETED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6 - Gửi lại xác nhận COD (giữ nguyên paidAt)",
+          "request": {
+            "method": "POST",
+            "url": "{{orderUrl}}/orders/{{orderId}}/payment/cod",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":{{orderTotal}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

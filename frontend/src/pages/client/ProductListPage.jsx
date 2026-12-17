@@ -146,6 +146,7 @@ export default function ProductListPage() {
         <form className="shop-panel" onSubmit={placeOrder}>
           <h2>Thông tin giao hàng</h2>
           <CustomerDeliveryFields disabled={submitting} onChange={setDelivery} />
+          <p className="shop-muted">Thanh toán COD: trả tiền mặt khi nhận hàng.</p>
           <fieldset disabled={submitting}>
             <label>Ghi chú (không bắt buộc)<textarea name="note" rows="2" maxLength="1000" /></label>
           </fieldset>

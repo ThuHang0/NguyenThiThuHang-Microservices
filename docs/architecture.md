@@ -170,3 +170,9 @@ Order kiểm tra snapshot, khóa dòng và lưu trạng thái kho riêng; RELEAS
 Admin có route /admin/customers dùng customerService.js gọi CRUD khách và địa chỉ, tìm/lọc/phân trang qua Customer API. Ngừng khách giữ mã tham chiếu; bật lại bằng PUT. Client chọn khách/địa chỉ nghiệp vụ từ API; đổi khách hoặc tải lại xóa lựa chọn trước, hủy request cũ và ngăn phản hồi đến muộn ghi đè dữ liệu mới.
 
 Mock user chỉ nằm tại authService.js, hiển thị username/fullName/role trong Admin để kiểm thử theo Lab05. Không đồng nhất user.id với customerId, không triển khai xác thực/phân quyền thực tế, JWT hay service thứ năm. Frontend tiếp tục dùng cấu trúc thư mục hiện có.
+
+## 13. COD trong Order Service
+
+Đơn mới được khởi tạo COD/UNPAID. Khi SHIPPING và tồn DEDUCTED, Admin ghi nhận đúng tổng tiền snapshot qua POST /api/orders/{id}/payment/cod. Order khóa dòng, xác minh số tiền và trạng thái rồi lưu PAID/paidAmount/paidAt. COMPLETED yêu cầu đã thu đủ COD và đã trừ kho; completedAt ghi một lần. Lặp cùng xác nhận không thay đổi timestamp; sai số tiền bị từ chối. Không phát message trừ/hoàn kho khi thu tiền hoặc hoàn thành.
+
+Hủy trước giao hàng đổi thanh toán COD thành CANCELLED, không thu tiền; chưa xây dựng hoàn tiền/đổi trả. Đơn cũ UNKNOWN phải đối soát riêng. Sơ đồ vẫn 4 service, không có Payment Service. Client chỉ đọc thanh toán, Admin ghi nhận thu tiền; mock Admin chưa phải bảo vệ API. Doanh thu dựa trên đơn PAID + COMPLETED và ngày completedAt.
