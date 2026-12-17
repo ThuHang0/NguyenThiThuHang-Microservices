@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import InventoryStatusBadge from "../../components/InventoryStatusBadge";
+import { canRetryInventory, inventoryLabels } from "../../services/inventoryStatus";
 import AdminIcon from "../../components/AdminIcon";
 import { productService } from "../../services/productService";
 import { orderService } from "../../services/orderService";
@@ -73,6 +75,14 @@ function OrderDetail({ order, onClose, onUpdated }) {
         CANCELLED: [],
     };
 
+    async function retryInventory() {
+        if (busy || !order) return;
+        setBusy(true); setError("");
+        try { onUpdated(await orderService.retryInventory(order.id)); }
+        catch (err) { setError(err.response?.data?.message || "Chưa gửi được yêu cầu kho. Hãy tải lại trước khi thử lại."); }
+        finally { setBusy(false); }
+    }
+
     async function changeStatus(status) {
         if (busy || !order) return;
 
@@ -138,11 +148,14 @@ function OrderDetail({ order, onClose, onUpdated }) {
 
                     <div className="ad-dialog-meta">
                         <StatusBadge status={order.status} />
+                        <InventoryStatusBadge status={order.inventoryStatus} error={order.inventoryError} />
                         <span>
                             {fullDate(order.createdAt)} · {order.createdAt?.slice(11, 16)}
                         </span>
                     </div>
 
+                    {order.inventoryError && <p className="ad-status-error" role="alert">{order.inventoryError}</p>}
+                    {["RESERVED", "RELEASE_PENDING"].includes(order.inventoryStatus) && <p role="status">Đang chờ Inventory phản hồi. Trạng thái tự cập nhật.</p>}
                     <dl className="ad-customer-detail">
                         <div>
                             <dt>Người nhận</dt>
@@ -210,7 +223,7 @@ function OrderDetail({ order, onClose, onUpdated }) {
                                     key={status}
                                     type="button"
                                     className="ad-outline-button"
-                                    disabled={busy}
+                                    disabled={busy || (["SHIPPING", "COMPLETED"].includes(status) && order.inventoryStatus !== "DEDUCTED")}
                                     onClick={() => changeStatus(status)}
                                 >
                                     {STATUSES[status].label}
@@ -218,6 +231,8 @@ function OrderDetail({ order, onClose, onUpdated }) {
                             ))}
                         </div>
 
+                        {canRetryInventory(order) && <button type="button" className="ad-outline-button" disabled={busy} onClick={retryInventory}>Gửi lại yêu cầu kho</button>}
+                        {order.status === "CONFIRMED" && order.inventoryStatus !== "DEDUCTED" && <p>Chỉ giao hàng sau khi trừ kho thành công.</p>}
                         {busy && <p role="status">Đang cập nhật...</p>}
 
                         {["COMPLETED", "CANCELLED"].includes(order.status) && (
@@ -259,6 +274,21 @@ export default function DashboardPage() {
         return () => { cancelled = true; };
     }, [refreshKey]);
 
+    useEffect(() => {
+        let cancelled = false, timer;
+        async function poll() {
+            try {
+                const orders = await orderService.getAll();
+                if (cancelled || !Array.isArray(orders)) return;
+                setSnapshot(current => ({ ...current, orders, updatedAt: new Date() }));
+                setSelectedOrder(current => current ? orders.find(order => order.id === current.id) || current : null);
+            } catch { /* Giữ dữ liệu gần nhất; nút Làm mới hiển thị lỗi kết nối. */ }
+            if (!cancelled) timer = setTimeout(poll, 5000);
+        }
+        timer = setTimeout(poll, 5000);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, []);
+
     const refresh = () => {
         setSnapshot(previous => ({ ...previous, loading: true }));
         setRefreshKey(previous => previous + 1);
@@ -286,7 +316,7 @@ export default function DashboardPage() {
 
     function exportOrders() {
         const cell = value => { const text = String(value ?? ""); return `"${(/^[=+@\-\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`; };
-        const rows = [["Mã đơn", "Khách hàng", "Ngày tạo", "Trạng thái", "Tổng tiền (VNĐ)"], ...filteredOrders.map(order => [order.id, order.customerName, order.createdAt, STATUSES[order.status]?.label || order.status, order.totalAmount])];
+        const rows = [["Mã đơn", "Khách hàng", "Ngày tạo", "Trạng thái", "Xử lý kho", "Tổng tiền (VNĐ)"], ...filteredOrders.map(order => [order.id, order.customerName, order.createdAt, STATUSES[order.status]?.label || order.status, inventoryLabels[order.inventoryStatus] || inventoryLabels.UNKNOWN, order.totalAmount])];
         const blob = new Blob(["\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a"); link.href = url; link.download = `hang-mobile-don-hang-${today}.csv`; link.click();
@@ -315,7 +345,7 @@ export default function DashboardPage() {
             <section className="ad-panel ad-status-panel"><div className="ad-panel-heading"><div><h2>Trạng thái đơn hàng</h2><p>Mỗi đơn hàng, một hành trình</p></div><span className="ad-panel-heading-icon"><AdminIcon name="bag" size={19} /></span></div><div className="ad-donut-layout"><div className="ad-donut" style={{ background: donutStops ? `conic-gradient(${donutStops})` : "#edf2f8" }} role="img" aria-label={snapshot.orders === null ? "Chưa tải được trạng thái đơn hàng" : statusCounts.map(status => `${status.label}: ${status.count}`).join(", ")}><div><strong>{snapshot.loading ? "…" : orderValue(number(periodOrders.length))}</strong><span>đơn hàng</span></div></div><div className="ad-status-legend">{statusCounts.map(status => <div key={status.key}><span className="ad-legend-label"><i style={{ background: status.color }} />{status.label}</span><strong>{snapshot.loading ? "…" : orderValue(number(status.count))}</strong></div>)}</div></div></section>
         </div>
 
-        <section className="ad-panel ad-orders-panel" id="orders"><div className="ad-panel-heading"><div><h2>Đơn hàng gần đây <span className="ad-count-chip">{orderValue(filteredOrders.length)}</span></h2><p>Theo dõi và xem chi tiết từng đơn hàng của cửa hàng.</p></div><button className="ad-outline-button" onClick={exportOrders} disabled={snapshot.loading || !filteredOrders.length}><AdminIcon name="download" size={17} />Xuất danh sách</button></div><div className="ad-table-toolbar"><label className="ad-search"><AdminIcon name="search" size={18} /><input type="search" value={orderSearch} onChange={event => setOrderSearch(event.target.value)} placeholder="Tìm mã đơn, tên hoặc số điện thoại…" aria-label="Tìm kiếm đơn hàng" /></label><label className="ad-select-wrap"><select value={orderStatus} onChange={event => setOrderStatus(event.target.value)} aria-label="Lọc trạng thái đơn hàng"><option value="">Tất cả trạng thái</option>{Object.entries(STATUSES).map(([key, info]) => <option key={key} value={key}>{info.label}</option>)}</select><AdminIcon name="chevron" size={16} /></label></div><div className="ad-table-scroll"><table className="ad-table"><thead><tr><th>Mã đơn hàng</th><th>Khách hàng</th><th>Ngày đặt</th><th>Trạng thái</th><th className="ad-align-right">Giá trị đơn</th><th><span className="ad-sr-only">Chi tiết</span></th></tr></thead><tbody>{(showAllOrders ? filteredOrders : filteredOrders.slice(0, 5)).map(order => <tr key={order.id}><td><button className="ad-order-id" onClick={() => setSelectedOrder(order)}>#{String(order.id).padStart(4, "0")}</button></td><td><div className="ad-customer-cell"><span className="ad-customer-avatar">{order.customerName?.trim().split(/\s+/).at(-1)?.slice(0, 1).toUpperCase() || "K"}</span><div><strong>{order.customerName}</strong><small>{order.phone}</small></div></div></td><td><span>{fullDate(order.createdAt)}</span><small>{order.createdAt?.slice(11, 16)}</small></td><td><StatusBadge status={order.status} /></td><td className="ad-align-right"><strong>{money(order.totalAmount)}</strong></td><td><button className="ad-icon-button" onClick={() => setSelectedOrder(order)} aria-label={`Xem đơn hàng ${order.id}`}><AdminIcon name="eye" size={18} /></button></td></tr>)}{!filteredOrders.length && <tr><td colSpan="6"><div className="ad-empty-state"><span><AdminIcon name="bag" size={27} /></span><strong>{snapshot.loading ? "Đang tải đơn hàng…" : snapshot.orders === null ? "Chưa tải được đơn hàng" : "Chưa có đơn hàng phù hợp"}</strong><p>{snapshot.orders === null ? "Chọn Làm mới dữ liệu để thử lại." : "Các đơn hàng trong khoảng thời gian đã chọn sẽ xuất hiện tại đây."}</p></div></td></tr>}</tbody></table></div><div className="ad-table-footer"><span>Hiển thị {Math.min(filteredOrders.length, showAllOrders ? filteredOrders.length : 5)} / {filteredOrders.length} đơn hàng</span>{filteredOrders.length > 5 && <button className="ad-text-button" onClick={() => setShowAllOrders(!showAllOrders)}>{showAllOrders ? "Thu gọn danh sách" : "Xem tất cả đơn hàng"}</button>}</div></section>
+        <section className="ad-panel ad-orders-panel" id="orders"><div className="ad-panel-heading"><div><h2>Đơn hàng gần đây <span className="ad-count-chip">{orderValue(filteredOrders.length)}</span></h2><p>Theo dõi và xem chi tiết từng đơn hàng của cửa hàng.</p></div><button className="ad-outline-button" onClick={exportOrders} disabled={snapshot.loading || !filteredOrders.length}><AdminIcon name="download" size={17} />Xuất danh sách</button></div><div className="ad-table-toolbar"><label className="ad-search"><AdminIcon name="search" size={18} /><input type="search" value={orderSearch} onChange={event => setOrderSearch(event.target.value)} placeholder="Tìm mã đơn, tên hoặc số điện thoại…" aria-label="Tìm kiếm đơn hàng" /></label><label className="ad-select-wrap"><select value={orderStatus} onChange={event => setOrderStatus(event.target.value)} aria-label="Lọc trạng thái đơn hàng"><option value="">Tất cả trạng thái</option>{Object.entries(STATUSES).map(([key, info]) => <option key={key} value={key}>{info.label}</option>)}</select><AdminIcon name="chevron" size={16} /></label></div><div className="ad-table-scroll"><table className="ad-table"><thead><tr><th>Mã đơn hàng</th><th>Khách hàng</th><th>Ngày đặt</th><th>Trạng thái</th><th>Xử lý kho</th><th className="ad-align-right">Giá trị đơn</th><th><span className="ad-sr-only">Chi tiết</span></th></tr></thead><tbody>{(showAllOrders ? filteredOrders : filteredOrders.slice(0, 5)).map(order => <tr key={order.id}><td><button className="ad-order-id" onClick={() => setSelectedOrder(order)}>#{String(order.id).padStart(4, "0")}</button></td><td><div className="ad-customer-cell"><span className="ad-customer-avatar">{order.customerName?.trim().split(/\s+/).at(-1)?.slice(0, 1).toUpperCase() || "K"}</span><div><strong>{order.customerName}</strong><small>{order.phone}</small></div></div></td><td><span>{fullDate(order.createdAt)}</span><small>{order.createdAt?.slice(11, 16)}</small></td><td><StatusBadge status={order.status} /></td><td><InventoryStatusBadge status={order.inventoryStatus} error={order.inventoryError} /></td><td className="ad-align-right"><strong>{money(order.totalAmount)}</strong></td><td><button className="ad-icon-button" onClick={() => setSelectedOrder(order)} aria-label={`Xem đơn hàng ${order.id}`}><AdminIcon name="eye" size={18} /></button></td></tr>)}{!filteredOrders.length && <tr><td colSpan="7"><div className="ad-empty-state"><span><AdminIcon name="bag" size={27} /></span><strong>{snapshot.loading ? "Đang tải đơn hàng…" : snapshot.orders === null ? "Chưa tải được đơn hàng" : "Chưa có đơn hàng phù hợp"}</strong><p>{snapshot.orders === null ? "Chọn Làm mới dữ liệu để thử lại." : "Các đơn hàng trong khoảng thời gian đã chọn sẽ xuất hiện tại đây."}</p></div></td></tr>}</tbody></table></div><div className="ad-table-footer"><span>Hiển thị {Math.min(filteredOrders.length, showAllOrders ? filteredOrders.length : 5)} / {filteredOrders.length} đơn hàng</span>{filteredOrders.length > 5 && <button className="ad-text-button" onClick={() => setShowAllOrders(!showAllOrders)}>{showAllOrders ? "Thu gọn danh sách" : "Xem tất cả đơn hàng"}</button>}</div></section>
 
         <div className="ad-catalog-grid"><section className="ad-panel ad-catalog-panel" id="catalog"><div className="ad-panel-heading"><div><h2>Điện thoại tại cửa hàng</h2><p>Danh sách sản phẩm và số lượng hiện có.</p></div><span className="ad-panel-heading-icon"><AdminIcon name="phone" size={20} /></span></div><div className="ad-table-toolbar"><label className="ad-search"><AdminIcon name="search" size={18} /><input type="search" placeholder="Tìm tên điện thoại…" aria-label="Tìm kiếm điện thoại" value={productSearch} onChange={event => setProductSearch(event.target.value)} /></label><label className="ad-select-wrap"><select aria-label="Lọc tồn kho" value={stockFilter} onChange={event => setStockFilter(event.target.value)}><option value="">Tất cả sản phẩm</option><option value="active">Đang kinh doanh</option><option value="low">Tồn kho thấp (≤ 5)</option><option value="out">Đã hết hàng</option></select><AdminIcon name="chevron" size={16} /></label></div><div className="ad-table-scroll"><table className="ad-table"><thead><tr><th>Sản phẩm</th><th className="ad-align-right">Giá bán</th><th className="ad-align-right">Tồn kho</th><th>Trạng thái</th></tr></thead><tbody>{(showAllProducts ? filteredProducts : filteredProducts.slice(0, 5)).map((product, i) => <tr key={product.id}><td><div className="ad-product-cell"><span className={`ad-product-thumb ad-product-thumb-${i % 3}`}><AdminIcon name="phone" size={28} /></span><div><strong>{product.name}</strong><small>Mã sản phẩm #{String(product.id).padStart(3, "0")}</small></div></div></td><td className="ad-align-right"><strong>{money(product.price)}</strong></td><td className={`ad-align-right ${product.active && product.quantity <= 5 ? "ad-low-stock-text" : ""}`}>{number(product.quantity)}</td><td><span className={`ad-product-state ${!product.active ? "is-hidden" : product.quantity === 0 ? "is-out" : ""}`}>{!product.active ? "Ngừng bán" : product.quantity === 0 ? "Hết hàng" : "Đang bán"}</span></td></tr>)}{!filteredProducts.length && <tr><td colSpan="4"><div className="ad-empty-state"><span><AdminIcon name="phone" size={27} /></span><strong>{snapshot.loading ? "Đang tải sản phẩm…" : snapshot.products === null ? "Chưa tải được sản phẩm" : "Chưa có sản phẩm phù hợp"}</strong><p>Danh sách sẽ cập nhật khi bạn làm mới dữ liệu.</p></div></td></tr>}</tbody></table></div><div className="ad-table-footer"><span>{filteredProducts.length} sản phẩm</span>{filteredProducts.length > 5 && <button className="ad-text-button" onClick={() => setShowAllProducts(!showAllProducts)}>{showAllProducts ? "Thu gọn" : "Xem tất cả sản phẩm"}</button>}</div></section>
 

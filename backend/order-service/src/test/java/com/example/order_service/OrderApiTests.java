@@ -40,6 +40,8 @@ class OrderApiTests {
 
     @LocalServerPort
     private int port;
+    @org.springframework.beans.factory.annotation.Autowired com.example.order_service.service.StockResultService stockResults;
+    @org.springframework.beans.factory.annotation.Autowired com.example.order_service.service.OrderService orders;
 
     @MockitoBean
     private RabbitTemplate rabbitTemplate;
@@ -272,6 +274,9 @@ class OrderApiTests {
                 json.readTree(confirmed.body()).get("status").asText()
         );
 
+        var stockSnapshot = orders.getDetail(id);
+        stockResults.accept(new com.example.order_service.dto.StockResultMessage(id, "DEDUCT", "DEDUCTED", null,
+                stockSnapshot.items().stream().map(item -> new com.example.order_service.dto.StockResultMessage.Item(item.productId(), item.quantity())).toList()));
         // PUT cũng phải tuân theo quy tắc chuyển trạng thái.
         assertEquals(
                 400,

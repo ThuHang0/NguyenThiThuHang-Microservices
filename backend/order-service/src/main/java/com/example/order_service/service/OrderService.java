@@ -145,11 +145,13 @@ public class OrderService {
             }
         });
         inventoryClient.reserve(stockMessage);
+        savedOrder.updateInventory("RESERVED", null);
         events.publishEvent(stockMessage);
 
         return new OrderResponse(
                 savedOrder.getId(),
                 savedOrder.getTotalAmount(),
+                savedOrder.getInventoryStatus(), savedOrder.getInventoryError(), savedOrder.getInventoryUpdatedAt(),
                 savedOrder.getStatus());
     }
 
@@ -177,6 +179,7 @@ public class OrderService {
                 order.getPhone(),
                 order.getAddress(),
                 order.getNote(),
+                order.getInventoryStatus(), order.getInventoryError(), order.getInventoryUpdatedAt(),
                 order.getStatus(),
                 order.getCreatedAt(),
                 order.getTotalAmount(),
@@ -214,6 +217,7 @@ public class OrderService {
             return new OrderResponse(
                     order.getId(),
                     order.getTotalAmount(),
+                    order.getInventoryStatus(), order.getInventoryError(), order.getInventoryUpdatedAt(),
                     order.getStatus());
         }
 
@@ -239,6 +243,9 @@ public class OrderService {
         }
 
         if ("CANCELLED".equals(status)) inventoryClient.checkCancellation(order.getId());
+        if (("SHIPPING".equals(status) || "COMPLETED".equals(status)) && !"DEDUCTED".equals(order.getInventoryStatus()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chưa trừ kho thành công, chưa thể giao hàng");
+        if ("CANCELLED".equals(status)) order.updateInventory("RELEASE_PENDING", null);
         order.setStatus(status);
         Order saved = repository.save(order);
 
@@ -253,7 +260,32 @@ public class OrderService {
         return new OrderResponse(
                 saved.getId(),
                 saved.getTotalAmount(),
+                saved.getInventoryStatus(), saved.getInventoryError(), saved.getInventoryUpdatedAt(),
                 saved.getStatus());
+    }
+
+    public OrderDetailResponse retryInventory(Long id) {
+        Order order = repository.findByIdForStatusUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        if ("CANCELLED".equals(order.getStatus())) {
+            if ("RELEASED".equals(order.getInventoryStatus())) return toDetailResponse(order);
+            inventoryClient.checkCancellation(id);
+            order.updateInventory("RELEASE_PENDING", null);
+            events.publishEvent(new StockRestorationMessage(id, order.getItems().stream()
+                    .map(item -> new StockRestorationMessage.Item(item.getProductId(), item.getQuantity())).toList()));
+        } else {
+            if (!Set.of("PENDING", "CONFIRMED").contains(order.getStatus()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn hàng không còn chờ xử lý kho");
+            if ("DEDUCTED".equals(order.getInventoryStatus())) return toDetailResponse(order);
+            if ("RELEASED".equals(order.getInventoryStatus()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Kho đã giải phóng đơn này; hãy hủy đơn");
+            var message = new StockDeductionMessage(id, order.getItems().stream()
+                    .map(item -> new StockDeductionMessage.Item(item.getProductId(), item.getQuantity())).toList());
+            inventoryClient.reserve(message);
+            order.updateInventory("RESERVED", null);
+            events.publishEvent(message);
+        }
+        return toDetailResponse(order);
     }
 
     public void delete(Long id) {

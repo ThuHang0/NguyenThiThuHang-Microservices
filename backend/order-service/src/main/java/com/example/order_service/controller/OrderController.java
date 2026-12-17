@@ -70,6 +70,11 @@ public class OrderController {
         return service.updateStatus(id, body.status());
     }
 
+    @PostMapping("/{id}/inventory/retry")
+    public OrderDetailResponse retryInventory(@PathVariable Long id) {
+        return service.retryInventory(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class InventoryApiTests {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.example.inventory_service.messaging.StockResultProducer results;
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
     private final HttpClient client = HttpClient.newHttpClient();
@@ -47,6 +49,23 @@ class InventoryApiTests {
         r.add("services.product.url", () -> "http://127.0.0.1:" + product.getAddress().getPort());
     }
     @AfterAll static void stopStub() { product.stop(0); stubThreads.shutdownNow(); }
+    @Test void resultPublishFailureRedeliversWithoutDeductingAgain() throws Exception {
+        stock(1, 10);
+        org.mockito.Mockito.doThrow(new org.springframework.amqp.AmqpException("broker unavailable"))
+                .doNothing().when(results).send(org.mockito.ArgumentMatchers.any());
+        assertThrows(org.springframework.amqp.AmqpException.class, () -> consumer.deduct(deduction(991, 2)));
+        balance(1, 8, 0);
+        consumer.deduct(deduction(991, 2));
+        balance(1, 8, 0);
+        org.mockito.Mockito.verify(results, org.mockito.Mockito.times(2)).send(
+                org.mockito.ArgumentMatchers.argThat(m -> m.result().equals("DEDUCTED")));
+    }
+    @Test void rejectedDeductionReportsFailureAndCanBeRetried() throws Exception {
+        stock(1, 1);
+        consumer.deduct(deduction(992, 2));
+        balance(1, 1, 0);
+        org.mockito.Mockito.verify(results).send(org.mockito.ArgumentMatchers.argThat(m -> m.result().equals("REJECTED")));
+    }
     @BeforeEach void clean() {
         jdbc.update("delete from processed_stock_order_items");
         jdbc.update("delete from processed_stock_orders"); jdbc.update("delete from stock_items");
@@ -240,7 +259,8 @@ class InventoryApiTests {
     @Test void legacyMessageWithoutReservationIsAtomicAndIdempotent() throws Exception {
         stock(1,10); consumer.deduct(deduction(80,2)); balance(1,8,0);
         consumer.deduct(deduction(80,2)); balance(1,8,0);
-        assertThrows(org.springframework.amqp.AmqpRejectAndDontRequeueException.class,()->consumer.deduct(deduction(80,3)));
+        consumer.deduct(deduction(80,3));
+        org.mockito.Mockito.verify(results).send(org.mockito.ArgumentMatchers.argThat(m -> m.orderId()==80 && m.result().equals("REJECTED")));
         consumer.restore(restoration(80,2)); consumer.restore(restoration(80,2)); balance(1,10,0);
         consumer.deduct(deduction(80,2)); balance(1,10,0);
     }

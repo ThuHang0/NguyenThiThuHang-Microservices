@@ -1,0 +1,7 @@
+.stock-state { display: inline-block; padding: 6px 10px; border-radius: 6px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+.stock-state-pending { color: #805100; background: #fff4dd; }
+.stock-state-success { color: #006545; background: #e7f8f0; }
+.stock-state-error { color: #a31935; background: #fff0f3; }
+.stock-tracking { display: grid; gap: 14px; max-width: 640px; margin: 24px auto; }
+.stock-tracking p { margin: 0; }
+.stock-tracking-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }

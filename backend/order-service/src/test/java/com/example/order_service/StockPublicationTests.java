@@ -31,6 +31,7 @@ import static org.mockito.Mockito.*;
 @SpringBootTest
 class StockPublicationTests {
 
+    @Autowired com.example.order_service.service.StockResultService stockResults;
     @Autowired OrderService orders;
     @Autowired OrderRepository repository;
     @Autowired PlatformTransactionManager transactionManager;
@@ -139,6 +140,8 @@ class StockPublicationTests {
     void completedOrderCannotBeCancelledOrPublishRestoration() {
         var order = orders.createOrder(request);
         orders.updateStatus(order.id(), "CONFIRMED");
+        stockResults.accept(new com.example.order_service.dto.StockResultMessage(order.id(), "DEDUCT", "DEDUCTED", null,
+                List.of(new com.example.order_service.dto.StockResultMessage.Item(1L, 3), new com.example.order_service.dto.StockResultMessage.Item(2L, 2))));
         orders.updateStatus(order.id(), "SHIPPING");
         orders.updateStatus(order.id(), "COMPLETED");
         clearInvocations(rabbitTemplate);
@@ -223,4 +226,89 @@ class StockPublicationTests {
         assertEquals("PENDING",orders.getDetail(order.id()).status()); verifyNoInteractions(rabbitTemplate);
     }
 
+
+    private com.example.order_service.dto.StockResultMessage result(Long id, String operation, String result) {
+        return new com.example.order_service.dto.StockResultMessage(id, operation, result, "untrusted detail",
+                List.of(new com.example.order_service.dto.StockResultMessage.Item(1L, 3), new com.example.order_service.dto.StockResultMessage.Item(2L, 2)));
+    }
+    @Test void waitsForStockBeforeShipping() {
+        var order = orders.createOrder(request);
+        assertEquals("RESERVED", order.inventoryStatus());
+        orders.updateStatus(order.id(), "CONFIRMED");
+        assertEquals(409, assertThrows(ResponseStatusException.class, () -> orders.updateStatus(order.id(), "SHIPPING")).getStatusCode().value());
+        stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED"));
+        assertEquals("SHIPPING", orders.updateStatus(order.id(), "SHIPPING").status());
+    }
+    @Test void duplicateAndLateRejectionCannotDowngradeSuccess() {
+        var order = orders.createOrder(request);
+        stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED"));
+        var updated = orders.getDetail(order.id()).inventoryUpdatedAt();
+        stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED"));
+        stockResults.accept(result(order.id(), "DEDUCT", "REJECTED"));
+        var detail = orders.getDetail(order.id());
+        assertEquals("DEDUCTED", detail.inventoryStatus()); assertNull(detail.inventoryError());
+        assertEquals(updated, detail.inventoryUpdatedAt());
+    }
+    @Test void cancellationIgnoresLateDeductionAndRestorationIsTerminal() {
+        var order = orders.createOrder(request);
+        orders.updateStatus(order.id(), "CANCELLED");
+        assertEquals("RELEASE_PENDING", orders.getDetail(order.id()).inventoryStatus());
+        stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED"));
+        stockResults.accept(result(order.id(), "DEDUCT", "REJECTED"));
+        assertEquals("RELEASE_PENDING", orders.getDetail(order.id()).inventoryStatus());
+        stockResults.accept(result(order.id(), "RESTORE", "REJECTED"));
+        assertEquals("RELEASE_FAILED", orders.getDetail(order.id()).inventoryStatus());
+        stockResults.accept(result(order.id(), "RESTORE", "RELEASED"));
+        stockResults.accept(result(order.id(), "RESTORE", "REJECTED"));
+        stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED"));
+        assertEquals("RELEASED", orders.getDetail(order.id()).inventoryStatus());
+        assertEquals("CANCELLED", orders.getDetail(order.id()).status());
+    }
+    @Test void lateDeductReplyCanReportAlreadyReleasedLedger() {
+        var order = orders.createOrder(request);
+        orders.updateStatus(order.id(), "CANCELLED");
+        stockResults.accept(result(order.id(), "DEDUCT", "RELEASED"));
+        assertEquals("RELEASED", orders.getDetail(order.id()).inventoryStatus());
+    }
+    @Test void rejectionExposesSafeMessageAndRetryUsesSameOrder() {
+        var order = orders.createOrder(request);
+        stockResults.accept(result(order.id(), "DEDUCT", "REJECTED"));
+        assertEquals("DEDUCT_FAILED", orders.getDetail(order.id()).inventoryStatus());
+        assertFalse(orders.getDetail(order.id()).inventoryError().contains("untrusted"));
+        long count = repository.count(); clearInvocations(rabbitTemplate, inventoryClient);
+        assertEquals("RESERVED", orders.retryInventory(order.id()).inventoryStatus());
+        assertEquals(count, repository.count());
+        verify(inventoryClient).reserve(argThat(m -> m.orderId().equals(order.id())));
+        verify(rabbitTemplate).convertAndSend(eq(StockRabbitMQConfig.STOCK_EXCHANGE), eq("stock.deduct"), any(StockDeductionMessage.class));
+        stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED"));
+        clearInvocations(rabbitTemplate);
+        orders.retryInventory(order.id()); verifyNoInteractions(rabbitTemplate);
+    }
+    @Test void cancelledRetryPublishesRestorationOnly() {
+        var order = orders.createOrder(request); orders.updateStatus(order.id(), "CANCELLED");
+        stockResults.accept(result(order.id(), "RESTORE", "REJECTED"));
+        clearInvocations(rabbitTemplate, inventoryClient);
+        assertEquals("RELEASE_PENDING", orders.retryInventory(order.id()).inventoryStatus());
+        verify(inventoryClient).checkCancellation(order.id());
+        verify(rabbitTemplate).convertAndSend(eq(StockRabbitMQConfig.STOCK_EXCHANGE), eq("stock.restore"), any(StockRestorationMessage.class));
+    }
+    @Test void mismatchedAndMalformedResultsAreRejectedWithoutChangingOrder() {
+        var order = orders.createOrder(request);
+        var wrong = new com.example.order_service.dto.StockResultMessage(order.id(), "DEDUCT", "DEDUCTED", null,
+                List.of(new com.example.order_service.dto.StockResultMessage.Item(1L, 1)));
+        assertThrows(IllegalArgumentException.class, () -> stockResults.accept(wrong));
+        assertThrows(IllegalArgumentException.class, () -> stockResults.accept(result(order.id(), "RESTORE", "DEDUCTED")));
+        assertThrows(IllegalArgumentException.class, () -> stockResults.accept(result(9999999999L, "DEDUCT", "DEDUCTED")));
+        assertEquals("RESERVED", orders.getDetail(order.id()).inventoryStatus());
+    }
+    @Test void concurrentResultsAndCancellationDoNotLoseRestoreState() throws Exception {
+        var order = orders.createOrder(request);
+        var threads = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var a = threads.submit(() -> stockResults.accept(result(order.id(), "DEDUCT", "DEDUCTED")));
+            var b = threads.submit(() -> orders.updateStatus(order.id(), "CANCELLED"));
+            a.get(10, java.util.concurrent.TimeUnit.SECONDS); b.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } finally { threads.shutdownNow(); }
+        assertEquals("RELEASE_PENDING", orders.getDetail(order.id()).inventoryStatus());
+    }
 }

@@ -15,6 +15,7 @@ export default function AppRoutes() {
             <Route path="/" element={<ClientLayout />}>
                 <Route index element={<HomePage />} />
                 <Route path="order-success" element={<OrderSuccessPage />} />
+                <Route path="orders/:id" element={<OrderSuccessPage />} />
 
                 <Route
                     path="products"

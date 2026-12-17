@@ -139,7 +139,7 @@ Thứ tự triển khai sau phần A:
 - Đã bỏ README mẫu React/Vite, App.css và hai SVG mẫu không còn được import. Đã bỏ `OrderService.save(Long, Order)` và `CatalogService.allProduct()` không còn được controller hoặc test gọi; API hiện có tiếp tục dùng DTO và quy tắc cập nhật trạng thái.
 - Thông tin người dùng giả lập sẽ tập trung trong `frontend/src/services/authService.js` khi làm giao diện. Chưa triển khai Auth Service, JWT, Spring Security hoặc Eureka ở giai đoạn này. Mobile tùy chọn; Scheduler thông báo là phần khuyến khích.
 
-Phần A hoàn thành ở mức chốt thiết kế và kế hoạch. Sau bước Inventory ở phần B, có 4 service có thể chạy độc lập. Kho và Consumer đã ở Inventory; Order giữ hàng tại Inventory và frontend lấy tồn từ Inventory. Customer và sự kiện kết quả kho tiếp tục hoàn thiện ở bước sau. Word V2 lưu mốc thiết kế phần A. Customer trả `active` để Order kiểm tra khi tích hợp; DELETE khách là ngừng hoạt động, không xóa mã tham chiếu. Chi tiết API/cách chạy ở README gốc.
+Phần A hoàn thành ở mức chốt thiết kế và kế hoạch. Sau bước Inventory ở phần B, có 4 service có thể chạy độc lập. Kho và Consumer đã ở Inventory; Order giữ hàng tại Inventory và frontend lấy tồn từ Inventory. Customer và kết quả kho đã tích hợp ở các mốc tiếp theo bên dưới. Word V2 lưu mốc thiết kế phần A. Customer trả `active` để Order kiểm tra khi tích hợp; DELETE khách là ngừng hoạt động, không xóa mã tham chiếu. Chi tiết API/cách chạy ở README gốc.
 
 ## 8. Mốc Inventory phần B
 
@@ -151,10 +151,16 @@ Mốc phần B trước bàn giao: chưa chuyển Consumer hoặc tự sao chép
 
 Đã chuyển và đối chiếu 1 sản phẩm/tổng tồn 20; không có lịch sử cũ trong database nguồn tại thời điểm chuyển. Công cụ offline lưu snapshot, không sửa nguồn Product hoặc purge message, đánh dấu migration cùng transaction. Product đã gỡ Consumer/logic kho; Inventory giữ queue/routing key cũ, chặn khởi động Consumer khi chưa có dấu đối chiếu.
 
-Order dùng RestClient giữ hàng và kiểm tra hủy ở Inventory, phát message sau commit; rollback gọi giải phóng cùng mã đơn. Frontend ghép catalog với tồn Inventory và phân biệt available/onHand. Word V2/hình PNG giữ mốc thiết kế phần A; sơ đồ Mermaid và phần này thể hiện trạng thái triển khai. Chi tiết chạy và đối chiếu ở [inventory-cutover.md](inventory-cutover.md). Outbox, sự kiện kết quả kho, Customer trong đơn tiếp tục ở bước sau.
+Order dùng RestClient giữ hàng và kiểm tra hủy ở Inventory, phát message sau commit; rollback gọi giải phóng cùng mã đơn. Frontend ghép catalog với tồn Inventory và phân biệt available/onHand. Word V2/hình PNG giữ mốc thiết kế phần A; sơ đồ Mermaid và phần này thể hiện trạng thái triển khai. Chi tiết chạy và đối chiếu ở [inventory-cutover.md](inventory-cutover.md). Customer và sự kiện kết quả kho đã triển khai ở các mốc dưới; outbox còn là giới hạn.
 
 ## 10. Tích hợp Customer vào đặt hàng
 
 Client lấy khách hoạt động/địa chỉ của khách từ Customer, xóa lựa chọn địa chỉ khi đổi khách và chặn gửi khi chưa tải/xác minh lựa chọn. Body tạo đơn gồm customerId/addressId, note và items; không gửi giá hoặc tự ghi thông tin người nhận. Order kiểm tra khách hoạt động, đúng ID khách/địa chỉ và chủ sở hữu, lấy snapshot recipientName/phone/addressLine/ward/province trước khi gọi Inventory giữ hàng. Thông tin liên service được kiểm tra giới hạn dữ liệu và timeout, lỗi trả thông báo an toàn.
 
 Order thêm customer_id/address_id nullable cho lịch sử cũ. customerName/phone/address là snapshot người nhận, không tra Customer để dựng lại đơn khi đọc/hủy; cập nhật thông tin khách không thay đổi đơn đã đặt. Chưa có xác thực thật, theo phạm vi Lab05; việc chọn khách là lựa chọn nghiệp vụ của bản lab, không phải cơ chế phân quyền.
+
+## 11. Kết quả xử lý kho về Order
+
+Inventory commit ledger/stock trước, gửi StockResultMessage gồm orderId/operation/result/reason/items qua exchange stock hiện có. Ba routing key stock.deducted, stock.restored, stock.rejected cùng về queue durable hangmobile.order.stock.queue. Inventory đợi publisher confirm và kiểm tra returned message rồi mới ACK command; nếu gửi lỗi, command được broker giao lại và ledger bảo vệ idempotency.
+
+Order kiểm tra snapshot, khóa dòng và lưu trạng thái kho riêng; RELEASED là cuối, phản hồi trừ đến sau hủy không ghi đè trạng thái hoàn. Chỉ giao/hoàn thành khi DEDUCTED. Đơn cũ UNKNOWN cần đối soát, không tự sửa lịch sử. POST /api/orders/{id}/inventory/retry dùng cùng mã đơn; đây là phục hồi thủ công khi command chưa gửi được, chưa phải outbox. Client/Admin tự đọc trạng thái mỗi 5 giây. Chưa có DLQ hay xác thực thật (phạm vi lab).

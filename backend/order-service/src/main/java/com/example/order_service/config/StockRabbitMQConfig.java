@@ -9,6 +9,15 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class StockRabbitMQConfig {
+    public static final String RESULT_QUEUE = "hangmobile.order.stock.queue";
+    @Bean public org.springframework.amqp.core.Declarables stockResultTopology() {
+        Queue queue = new Queue(RESULT_QUEUE, true);
+        return new org.springframework.amqp.core.Declarables(queue,
+                BindingBuilder.bind(queue).to(stockExchange()).with("stock.deducted"),
+                BindingBuilder.bind(queue).to(stockExchange()).with("stock.restored"),
+                BindingBuilder.bind(queue).to(stockExchange()).with("stock.rejected"));
+    }
+
 
     public static final String STOCK_EXCHANGE =
             "hangmobile.stock.exchange";

@@ -56,10 +56,11 @@ Exchange durable **`hangmobile.stock.exchange`**, loại Direct:
 |---|---|---|
 | Order → Inventory | `hangmobile.stock.queue` | `stock.deduct` |
 | Order → Inventory | `hangmobile.stock.restore.queue` | `stock.restore` |
+| Inventory → Order | `hangmobile.order.stock.queue` | `stock.deducted`, `stock.restored`, `stock.rejected` |
 
 DTO gồm `orderId`, `items[{productId,quantity}]`. Consumer mới đọc được JSON/header cũ và message chưa có bước giữ; lịch sử đã chuyển ngăn trừ/hoàn lại. Product không còn dependency RabbitMQ hay Consumer. Inventory chỉ bật Consumer sau khi có dấu snapshot đã xác minh. `email.queue` vẫn là demo Lab04 trong Order, không gửi email thật.
 
-Giới hạn hiện tại: chưa có outbox tự phát lại khi broker lỗi, chưa có hàng đợi lỗi hoặc sự kiện kết quả kho về Order. Đơn đã commit nhưng chưa gửi được message được ghi log để đối soát/phát lại; không tạo lại đơn vì đã có lượng giữ theo mã đơn. Khi gặp lỗi trong lúc bàn giao, dừng luồng ghi và đối soát Inventory, không nạp lại snapshot Product cũ lên kho đang vận hành.
+Giới hạn hiện tại: chưa có outbox tự phát lại khi broker lỗi, chưa có hàng đợi lỗi; kết quả kho đã được gửi về Order. Đơn đã commit nhưng chưa gửi được message được ghi log để đối soát/phát lại; không tạo lại đơn vì đã có lượng giữ theo mã đơn. Khi gặp lỗi trong lúc bàn giao, dừng luồng ghi và đối soát Inventory, không nạp lại snapshot Product cũ lên kho đang vận hành.
 
 ## API và kiểm thử
 
@@ -87,3 +88,21 @@ SQL Server tự cập nhật schema khi chạy Order (`ddl-auto=update`); SQL t�
 Kiểm chứng bước Customer: **25 test Order đạt**, gồm 9 test HTTP Customer (địa chỉ sai chủ, khách ngừng hoạt động, dữ liệu sai/timeout, snapshot bất biến và đơn cũ). Frontend build thành công. Đã chọn khách/địa chỉ và đặt đơn trên trình duyệt với Order H2 riêng; đối chiếu snapshot đúng, hủy đơn đưa tồn 20 → 19 → 20. Hai đơn SQL Server cũ giữ nguyên checksum/nội dung, bản ghi kho thử đã được dọn và các phiên kiểm thử đã dừng.
 
 Lưu ý môi trường khi kiểm tra: cổng 8081 đang do ứng dụng Node khác sử dụng, nên phiên thử dùng Product 18081 và Order H2 18082 bằng tham số tạm. Không đổi cổng chuẩn hoặc .env thật; cần giải phóng cổng 8081 trước khi chạy Product theo cấu hình chính thức.
+
+## Trạng thái xử lý kho – Lab05
+
+Inventory gửi kết quả về Order sau khi commit kho. Order lưu `inventoryStatus`, `inventoryError`, `inventoryUpdatedAt`, độc lập với trạng thái đơn. Client theo dõi tại `/orders/{id}`; Admin có cột xử lý kho, chi tiết lỗi và nút **Gửi lại yêu cầu kho**. Cả hai tự cập nhật mỗi 5 giây; Admin chỉ chuyển giao/hoàn thành khi đã trừ kho thành công.
+
+- `RESERVED`: đã giữ, chờ Consumer trừ; `DEDUCTED`: đã trừ.
+- `RELEASE_PENDING`: đơn đã hủy, chờ giải phóng/hoàn; `RELEASED`: đã giải phóng (không nhất thiết đã từng trừ).
+- `DEDUCT_FAILED` / `RELEASE_FAILED`: Inventory từ chối thao tác; kiểm tra dữ liệu/tồn rồi gửi lại. `UNKNOWN`: đơn cũ chưa đối soát, không tự suy đoán kết quả.
+
+Khởi động lại **Inventory và Order** sau cập nhật. `ddl-auto=update` bổ sung cột; SQL tương đương ở [order_inventory_status_migration.sql](database/order_inventory_status_migration.sql). Không cần tạo lại database hoặc chạy lại migration chuyển kho.
+
+Order kiểm tra mã đơn/snapshot sản phẩm, khóa dòng và bỏ qua kết quả lặp/đến muộn làm lùi trạng thái. Inventory chỉ ACK command sau khi broker xác nhận nhận kết quả; lỗi gửi làm command được giao lại, ledger ngăn trừ/hoàn lần hai. Kết quả đợi trong queue durable khi Order dừng; bật lại sẽ tiếp tục cập nhật.
+
+Nếu Order đã lưu nhưng chưa phát được command do broker lỗi, Admin gửi lại hoặc POST `/api/orders/{id}/inventory/retry` (không body). Dùng cùng mã đơn/snapshot, không đặt lại đơn. Hiện chưa có outbox tự phát lại command hoặc DLQ; message sai định dạng/sai snapshot/không có đơn bị từ chối, cần kiểm tra log. API kho trực tiếp dành cho kiểm tra/đối soát không tự phát sự kiện; luồng đơn hàng dùng command RabbitMQ.
+
+Thử tạm dừng kết quả: chạy Order với `ORDER_STOCK_RESULTS_ENABLED=false`, đặt đơn thử; trạng thái vẫn chờ, kết quả nằm trong `hangmobile.order.stock.queue`. Bỏ biến hoặc đặt `true`, khởi động lại Order rồi kiểm tra đã trừ; hủy đơn để kiểm tra đã giải phóng và tồn phục hồi. Chỉ dùng dữ liệu thử riêng.
+
+Kiểm chứng mốc kết quả kho: 33 test Order và 24 test Inventory đạt; frontend build và lint các file thay đổi đạt. Đã thử RabbitMQ thật trong vhost riêng với Order/Inventory H2: tắt/bật Consumer kết quả, kết quả chờ trong queue rồi cập nhật, tồn 20 → 19 → 20, message lặp không thay đổi tồn; Client/Admin hiển thị đúng. Các phiên thử đã dừng, vhost thử đã xóa, không dùng database thật. Lint toàn frontend vẫn có 4 lỗi cũ tại CustomerDeliveryFields, ProductCard và customerService, ngoài phạm vi thay đổi trạng thái kho.

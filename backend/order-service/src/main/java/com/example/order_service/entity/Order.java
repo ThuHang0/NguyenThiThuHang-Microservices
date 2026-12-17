@@ -43,6 +43,19 @@ public class Order {
     private String note;
     public String getNote() { return note; }
     public void setNote(String value) { this.note = value; }
+    @Column(nullable=false, length=30, columnDefinition="varchar(30) default 'UNKNOWN'")
+    private String inventoryStatus = "UNKNOWN";
+    @org.hibernate.annotations.Nationalized
+    @Column(length=300)
+    private String inventoryError;
+    private LocalDateTime inventoryUpdatedAt;
+    public String getInventoryStatus() { return inventoryStatus; }
+    public String getInventoryError() { return inventoryError; }
+    public LocalDateTime getInventoryUpdatedAt() { return inventoryUpdatedAt; }
+    public void updateInventory(String status, String error) {
+        if (Objects.equals(inventoryStatus, status) && Objects.equals(inventoryError, error)) return;
+        inventoryStatus = status; inventoryError = error; inventoryUpdatedAt = LocalDateTime.now();
+    }
     @Column(nullable=false, length=20)
     @NotBlank @Pattern(regexp="PENDING|CONFIRMED|SHIPPING|COMPLETED|CANCELLED")
     private String status = "PENDING";

@@ -114,7 +114,7 @@ export default function ProductListPage() {
       });
       saveCart([]);
       setCart([]);
-      navigate("/order-success", { replace: true, state: { order } });
+      navigate(`/orders/${order.id}`, { replace: true, state: { order } });
     } catch (err) {
       setError(err.response?.data?.message || "Chưa nhận được xác nhận từ máy chủ. Hãy kiểm tra đơn trong trang Quản trị trước khi gửi lại để tránh trùng đơn.");
       setFieldErrors(err.response?.data?.errors || {});

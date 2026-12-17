@@ -1,6 +1,8 @@
 import { orderApi } from "./api";
 
 export const orderService = {
+  getById: async id => (await orderApi.get(`/orders/${id}`)).data,
+  retryInventory: async id => (await orderApi.post(`/orders/${id}/inventory/retry`)).data,
   getAll: async () => {
     const response = await orderApi.get("/orders");
     return response.data;
