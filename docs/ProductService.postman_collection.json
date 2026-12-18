@@ -1,0 +1,848 @@
+{
+  "info": {
+    "name": "Hang Mobile - Product CRUD - Lab05 tự kiểm thử",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chạy toàn bộ từ trên xuống trong 1 iteration. Tự tạo ID riêng, dọn bản ghi thử cuối lượt. Không tạo kho/đơn. Request lỗi cố ý có kỳ vọng 400/404/409. API ảnh không chứng minh ảnh render trên web; kiểm tra giao diện riêng. Không đổi các biến ID sang dữ liệu thật."
+  },
+  "variable": [
+    {
+      "key": "productUrl",
+      "value": "http://localhost:8081/api"
+    },
+    {
+      "key": "lab05Run",
+      "value": ""
+    },
+    {
+      "key": "lab05CategoryId",
+      "value": ""
+    },
+    {
+      "key": "lab05BrandId",
+      "value": ""
+    },
+    {
+      "key": "lab05ProductId",
+      "value": ""
+    },
+    {
+      "key": "lab05ImageId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Danh mục - 01 Thêm",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/categories",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Danh mục\",\n  \"description\": \"Dữ liệu tự kiểm thử\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"lab05Run\",\"MANUAL-\"+Date.now());",
+              "pm.collectionVariables.unset(\"lab05CategoryId\");",
+              "pm.collectionVariables.unset(\"lab05BrandId\");",
+              "pm.collectionVariables.unset(\"lab05ProductId\");",
+              "pm.collectionVariables.unset(\"lab05ImageId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if(pm.response.code===201){ const data=pm.response.json(); pm.test(\"Có ID hợp lệ\",()=>pm.expect(data.id).to.be.above(0)); pm.collectionVariables.set(\"lab05CategoryId\",String(data.id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danh mục - 02 Danh sách",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/categories",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Danh sách chứa ID vừa tạo\",()=>pm.expect(pm.response.json().some(x=>String(x.id)===pm.collectionVariables.get(\"lab05CategoryId\"))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danh mục - 03 Chi tiết",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/categories/{{lab05CategoryId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danh mục - 04 Sửa",
+      "request": {
+        "method": "PUT",
+        "url": "{{productUrl}}/categories/{{lab05CategoryId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Danh mục đã sửa\",\n  \"description\": \"Đã cập nhật\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Đã lưu mô tả\",()=>pm.expect(pm.response.json().description).to.eql(\"Đã cập nhật\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danh mục - 05 Chặn tên trắng",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/categories",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"   \",\n  \"description\": \"\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - 01 Thêm",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/brands",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Thương hiệu\",\n  \"description\": \"Dữ liệu tự kiểm thử\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if(pm.response.code===201){ const data=pm.response.json(); pm.test(\"Có ID hợp lệ\",()=>pm.expect(data.id).to.be.above(0)); pm.collectionVariables.set(\"lab05BrandId\",String(data.id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - 02 Danh sách",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/brands",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Danh sách chứa ID vừa tạo\",()=>pm.expect(pm.response.json().some(x=>String(x.id)===pm.collectionVariables.get(\"lab05BrandId\"))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - 03 Chi tiết",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/brands/{{lab05BrandId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - 04 Sửa",
+      "request": {
+        "method": "PUT",
+        "url": "{{productUrl}}/brands/{{lab05BrandId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Thương hiệu đã sửa\",\n  \"description\": \"Đã cập nhật\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Đã lưu mô tả\",()=>pm.expect(pm.response.json().description).to.eql(\"Đã cập nhật\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - 05 Chặn tên trắng",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/brands",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"   \",\n  \"description\": \"\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - 01 Thêm",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/products",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Phone\",\n  \"sku\": \"{{lab05Run}}\",\n  \"price\": 100000,\n  \"quantity\": 0,\n  \"active\": true,\n  \"categoryId\": {{lab05CategoryId}},\n  \"brandId\": {{lab05BrandId}},\n  \"description\": \"Sản phẩm CRUD thử, không tạo kho/đơn\",\n  \"specifications\": \"TEST\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if(pm.response.code===201){ const data=pm.response.json(); pm.test(\"Có ID hợp lệ\",()=>pm.expect(data.id).to.be.above(0)); pm.collectionVariables.set(\"lab05ProductId\",String(data.id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - 02 Danh sách",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/products",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - 03 Chi tiết",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/products/{{lab05ProductId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - 04 Sửa giá",
+      "request": {
+        "method": "PUT",
+        "url": "{{productUrl}}/products/{{lab05ProductId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Phone\",\n  \"sku\": \"{{lab05Run}}\",\n  \"price\": 120000,\n  \"quantity\": 0,\n  \"active\": true,\n  \"categoryId\": {{lab05CategoryId}},\n  \"brandId\": {{lab05BrandId}},\n  \"description\": \"Sản phẩm CRUD thử, không tạo kho/đơn\",\n  \"specifications\": \"TEST\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Giá đã sửa\",()=>pm.expect(pm.response.json().price).to.eql(120000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - 05 Trùng SKU",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/products",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Phone\",\n  \"sku\": \"{{lab05Run}}\",\n  \"price\": 100000,\n  \"quantity\": 0,\n  \"active\": true,\n  \"categoryId\": {{lab05CategoryId}},\n  \"brandId\": {{lab05BrandId}},\n  \"description\": \"Sản phẩm CRUD thử, không tạo kho/đơn\",\n  \"specifications\": \"TEST\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - 06 Giá âm",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/products",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{lab05Run}} Phone\",\n  \"sku\": \"{{lab05Run}}-BAD\",\n  \"price\": -1,\n  \"quantity\": 0,\n  \"active\": true,\n  \"categoryId\": {{lab05CategoryId}},\n  \"brandId\": {{lab05BrandId}},\n  \"description\": \"Sản phẩm CRUD thử, không tạo kho/đơn\",\n  \"specifications\": \"TEST\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danh mục - Chặn xóa đang có sản phẩm",
+      "request": {
+        "method": "DELETE",
+        "url": "{{productUrl}}/categories/{{lab05CategoryId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - Chặn xóa đang có sản phẩm",
+      "request": {
+        "method": "DELETE",
+        "url": "{{productUrl}}/brands/{{lab05BrandId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh - 01 Thêm",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/product-images",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": {{lab05ProductId}},\n  \"imageUrl\": \"/phone-blue.svg\",\n  \"altText\": \"Ảnh CRUD thử\",\n  \"sortOrder\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if(pm.response.code===201){ const data=pm.response.json(); pm.test(\"Có ID hợp lệ\",()=>pm.expect(data.id).to.be.above(0)); pm.collectionVariables.set(\"lab05ImageId\",String(data.id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh - 02 Danh sách",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/product-images",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh - 03 Chi tiết",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/product-images/{{lab05ImageId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh - 04 Sửa",
+      "request": {
+        "method": "PUT",
+        "url": "{{productUrl}}/product-images/{{lab05ImageId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": {{lab05ProductId}},\n  \"imageUrl\": \"/phone-blue.svg\",\n  \"altText\": \"Ảnh đã sửa\",\n  \"sortOrder\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Mô tả ảnh đã sửa\",()=>pm.expect(pm.response.json().altText).to.eql(\"Ảnh đã sửa\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh - 05 Chặn URL không hợp lệ",
+      "request": {
+        "method": "POST",
+        "url": "{{productUrl}}/product-images",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": {{lab05ProductId}},\n  \"imageUrl\": \"javascript:alert(1)\",\n  \"altText\": \"Ảnh CRUD thử\",\n  \"sortOrder\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - Chặn xóa khi còn ảnh",
+      "request": {
+        "method": "DELETE",
+        "url": "{{productUrl}}/products/{{lab05ProductId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh - 06 Xóa ảnh thử",
+      "request": {
+        "method": "DELETE",
+        "url": "{{productUrl}}/product-images/{{lab05ImageId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh - 07 Kiểm tra đã xóa",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/product-images/{{lab05ImageId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - Dọn bản ghi thử",
+      "request": {
+        "method": "DELETE",
+        "url": "{{productUrl}}/products/{{lab05ProductId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm - Kiểm tra đã xóa",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/products/{{lab05ProductId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danh mục - Dọn bản ghi thử",
+      "request": {
+        "method": "DELETE",
+        "url": "{{productUrl}}/categories/{{lab05CategoryId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danh mục - Kiểm tra đã xóa",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/categories/{{lab05CategoryId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - Dọn bản ghi thử",
+      "request": {
+        "method": "DELETE",
+        "url": "{{productUrl}}/brands/{{lab05BrandId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thương hiệu - Kiểm tra đã xóa",
+      "request": {
+        "method": "GET",
+        "url": "{{productUrl}}/brands/{{lab05BrandId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

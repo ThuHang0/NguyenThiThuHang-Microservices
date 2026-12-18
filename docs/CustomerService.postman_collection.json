@@ -1,0 +1,518 @@
+{
+  "info": {
+    "name": "Hang Mobile - Customer CRUD - Lab05 tự kiểm thử",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chạy tuần tự toàn bộ, 1 iteration. Tạo contact theo timestamp; cuối lượt xóa địa chỉ thử và ngừng hoạt động khách thử (giữ lịch sử khách). Không đặt đơn. Kết quả 400/404/409 tại request validation là mong đợi. Không thay ID bằng khách thật."
+  },
+  "variable": [
+    {
+      "key": "customerUrl",
+      "value": "http://localhost:8083/api"
+    },
+    {
+      "key": "lab05Run",
+      "value": ""
+    },
+    {
+      "key": "lab05Phone",
+      "value": ""
+    },
+    {
+      "key": "lab05CustomerId",
+      "value": ""
+    },
+    {
+      "key": "lab05AddressId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Khách - 01 Thêm",
+      "request": {
+        "method": "POST",
+        "url": "{{customerUrl}}/customers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"{{lab05Run}} Khách thử\",\n  \"phone\": \"{{lab05Phone}}\",\n  \"email\": \"{{lab05Run}}@example.invalid\",\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"lab05Run\",\"MANUAL-\"+Date.now());",
+              "pm.collectionVariables.set(\"lab05Phone\",\"0\"+String(Date.now()).slice(-9));",
+              "pm.collectionVariables.unset(\"lab05CustomerId\");",
+              "pm.collectionVariables.unset(\"lab05AddressId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if(pm.response.code===201){ const data=pm.response.json(); pm.test(\"Có ID hợp lệ\",()=>pm.expect(data.id).to.be.above(0)); pm.collectionVariables.set(\"lab05CustomerId\",String(data.id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 02 Danh sách và tìm/lọc",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers?q={{lab05Run}}&active=true&page=0&size=10",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Tìm thấy khách vừa tạo\",()=>pm.expect(pm.response.json().content.some(x=>String(x.id)===pm.collectionVariables.get(\"lab05CustomerId\"))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 03 Chi tiết",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 04 Sửa",
+      "request": {
+        "method": "PUT",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"{{lab05Run}} Khách đã sửa\",\n  \"phone\": \"{{lab05Phone}}\",\n  \"email\": \"{{lab05Run}}@example.invalid\",\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Tên đã sửa\",()=>pm.expect(pm.response.json().fullName).to.include(\"đã sửa\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 05 Trùng liên hệ",
+      "request": {
+        "method": "POST",
+        "url": "{{customerUrl}}/customers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"{{lab05Run}} Khách thử\",\n  \"phone\": \"{{lab05Phone}}\",\n  \"email\": \"{{lab05Run}}@example.invalid\",\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 06 Số điện thoại sai",
+      "request": {
+        "method": "POST",
+        "url": "{{customerUrl}}/customers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"{{lab05Run}} Khách thử\",\n  \"phone\": \"abc\",\n  \"email\": \"{{lab05Run}}@example.invalid\",\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 07 Tên trắng",
+      "request": {
+        "method": "POST",
+        "url": "{{customerUrl}}/customers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \" \",\n  \"phone\": \"{{lab05Phone}}\",\n  \"email\": \"{{lab05Run}}@example.invalid\",\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Địa chỉ - 01 Thêm",
+      "request": {
+        "method": "POST",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}/addresses",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipientName\": \"{{lab05Run}} Người nhận\",\n  \"phone\": \"{{lab05Phone}}\",\n  \"addressLine\": \"Địa chỉ dữ liệu thử\",\n  \"ward\": \"Phường thử\",\n  \"province\": \"Thành phố thử\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if(pm.response.code===201){ const data=pm.response.json(); pm.test(\"Có ID hợp lệ\",()=>pm.expect(data.id).to.be.above(0)); pm.collectionVariables.set(\"lab05AddressId\",String(data.id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Địa chỉ - 02 Danh sách",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}/addresses",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Địa chỉ - 03 Chi tiết",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}/addresses/{{lab05AddressId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Địa chỉ - 04 Sửa",
+      "request": {
+        "method": "PUT",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}/addresses/{{lab05AddressId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipientName\": \"{{lab05Run}} Người nhận\",\n  \"phone\": \"{{lab05Phone}}\",\n  \"addressLine\": \"Địa chỉ dữ liệu thử\",\n  \"ward\": \"Phường đã sửa\",\n  \"province\": \"Thành phố thử\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Phường đã sửa\",()=>pm.expect(pm.response.json().ward).to.eql(\"Phường đã sửa\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Địa chỉ - 05 Validation",
+      "request": {
+        "method": "POST",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}/addresses",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipientName\": \"{{lab05Run}} Người nhận\",\n  \"phone\": \"{{lab05Phone}}\",\n  \"addressLine\": \" \",\n  \"ward\": \"Phường thử\",\n  \"province\": \"Thành phố thử\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Địa chỉ - 06 Xóa địa chỉ thử",
+      "request": {
+        "method": "DELETE",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}/addresses/{{lab05AddressId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Địa chỉ - 07 Kiểm tra đã xóa",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}/addresses/{{lab05AddressId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 08 Ngừng hoạt động",
+      "request": {
+        "method": "DELETE",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 09 Kiểm tra ngừng hoạt động",
+      "request": {
+        "method": "GET",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Khách inactive\",()=>pm.expect(pm.response.json().active).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 10 Bật lại",
+      "request": {
+        "method": "PUT",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"{{lab05Run}} Khách thử\",\n  \"phone\": \"{{lab05Phone}}\",\n  \"email\": \"{{lab05Run}}@example.invalid\",\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Khách active\",()=>pm.expect(pm.response.json().active).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khách - 11 Dọn khách thử bằng ngừng hoạt động",
+      "request": {
+        "method": "DELETE",
+        "url": "{{customerUrl}}/customers/{{lab05CustomerId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

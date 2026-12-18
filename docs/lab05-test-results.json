@@ -1,0 +1,981 @@
+{
+  "student": "Nguyễn Thị Thu Hằng",
+  "studentId": "2124110115",
+  "commit": "aa789ce2f7137f65c1926f95cccd319d5c3d138e",
+  "runAt": "2026-12-17T23:03:01.297279+07:00",
+  "backend": [
+    {
+      "service": "product",
+      "name": "CatalogApiTests",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "catalogCrudAndConstraints"
+      ]
+    },
+    {
+      "service": "product",
+      "name": "ProductServiceApplicationTests",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "contextLoads"
+      ]
+    },
+    {
+      "service": "order",
+      "name": "CustomerOrderIntegrationTests",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "customerFailureAndTimeoutAreSafeAndDoNotReserve",
+        "foreignAddressIsRejectedEvenIfUpstreamReturns200",
+        "storesVerifiedIdsAndAddressSnapshotIgnoringSpoofedRecipient",
+        "inputRequiresPositiveCustomerAndAddressIds",
+        "fullCustomerAddressLimitsFitOrderSchema",
+        "inactiveCustomerCannotPlaceOrder",
+        "missingCustomerOrAddressCannotPlaceOrder",
+        "malformedOrMismatchedCustomerAndAddressDataAreRejected",
+        "legacyOrdersRemainReadableAndCancellableWithoutCustomerLookup"
+      ]
+    },
+    {
+      "service": "order",
+      "name": "OrderApiTests",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "createOrderAndManageStatus"
+      ]
+    },
+    {
+      "service": "order",
+      "name": "OrderServiceApplicationTests",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "contextLoads"
+      ]
+    },
+    {
+      "service": "order",
+      "name": "StockPublicationTests",
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "simultaneousCancellationRequestsPublishOneRestoration",
+        "inventoryFailureRollsBackOrderAndDoesNotPublish",
+        "completedOrderCannotBeCancelledOrPublishRestoration",
+        "brokerFailureDoesNotReportAnAlreadyCommittedOrderAsFailed",
+        "publishesOnlyAfterOrderCommits",
+        "duplicateCollectionAndCompletionKeepOriginalTimestamps",
+        "wrongAmountCannotChangePaymentOrCompleteOrder",
+        "duplicateAndLateRejectionCannotDowngradeSuccess",
+        "lateDeductReplyCanReportAlreadyReleasedLedger",
+        "cancellationPublishesAfterCommitOnlyOnce",
+        "cancelledRetryPublishesRestorationOnly",
+        "completionRequiresFullCodPaymentAndStoresCompletionTime",
+        "rolledBackCancellationDoesNotPublishRestoration",
+        "cancellationIgnoresLateDeductionAndRestorationIsTerminal",
+        "rollbackDoesNotPublishMessage",
+        "simultaneousCodRequestsRecordOneCollection",
+        "mismatchedAndMalformedResultsAreRejectedWithoutChangingOrder",
+        "waitsForStockBeforeShipping",
+        "rejectionExposesSafeMessageAndRetryUsesSameOrder",
+        "newOrderIsUnpaidCodAndCancelledOrderNeverCollects",
+        "confirmedOrderCanBeCancelled",
+        "brokerFailureDoesNotUndoCommittedCancellation",
+        "concurrentResultsAndCancellationDoNotLoseRestoreState",
+        "unknownLegacyPaymentIsNotInvented",
+        "cannotCollectWhenStockHasBeenReleased",
+        "reservesInventoryBeforePublishingAndReleasesOnRollback",
+        "invalidProductDoesNotSaveOrPublish",
+        "paymentRollbackDoesNotLeavePaidFlag",
+        "duplicateProductDoesNotSaveOrPublish",
+        "cancellationDoesNotCommitWhenInventoryCannotBeChecked"
+      ]
+    },
+    {
+      "service": "customer",
+      "name": "CustomerApiTests",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "inactiveCustomerKeepsAddressesButCannotAddOrUpdateThem",
+        "addressCrudEnforcesCustomerOwnershipForEveryOperation",
+        "corsAllowsConfiguredFrontendOnly",
+        "duplicatePhoneAndNormalizedEmailConflictButOptionalEmailCanBeShared",
+        "customerCrudNormalizesDataAndRetainsInactiveReferences",
+        "searchActiveFilterPaginationAndLiteralWildcards",
+        "concurrentDuplicateCreatesExactlyOneCustomer",
+        "rejectsInvalidInputWithSafeErrors"
+      ]
+    },
+    {
+      "service": "inventory",
+      "name": "InventoryApiTests",
+      "tests": 21,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "multiItemShortageOrMissingRowRollsBackAllReservations",
+        "resultPublishFailureRedeliversWithoutDeductingAgain",
+        "productFailureTimeoutAndMalformedResponseDoNotCreateRowsOrLeakDetails",
+        "invalidInputRejectedBeforeChangingStock",
+        "restoreOverflowRollsBackWholeOrderAndPreservesDeductedStatus",
+        "concurrentCreationDoesNotOverwriteExistingStock",
+        "newReservedMessageAndCancellationBeforeMessageDoNotDeductTwice",
+        "rejectedDeductionReportsFailureAndCanBeRetried",
+        "legacyMessageWithoutReservationIsAtomicAndIdempotent",
+        "reservationDeductionAndRestorationAreIdempotent",
+        "releaseReservedAndCancellationBeforeReservationNeverInventStock",
+        "migratedDeductedSnapshotPreventsOldQueuedMessageFromDeductingAgain",
+        "consumerCannotStartBeforeVerifiedMigration",
+        "stockCrudFiltersPaginationAndSoftDelete",
+        "concurrentDeductAndReleaseRestoreStockExactlyOnce",
+        "sameOrderDifferentItemsCannotChangePreviouslyProcessedStock",
+        "databaseConstraintRejectsInvalidBalances",
+        "concurrentSameOrderReservesOnlyOnceEvenForFirstInsert",
+        "convertsOldOrderHeadersToLocalInventoryDto",
+        "stockAdjustmentCannotConsumeReservedQuantityButInactiveStockCanSettleOrRestore",
+        "parallelOrdersCannotOversell"
+      ]
+    },
+    {
+      "service": "inventory",
+      "name": "StockResultProducerTests",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "waitsForAck",
+        "nackLeavesCommandForRedelivery",
+        "unroutableReturnIsFailureEvenWithAck"
+      ]
+    }
+  ],
+  "backendTests": 75,
+  "frontendTests": 2,
+  "migrationTests": 4,
+  "lint": "PASS",
+  "frontendBuild": "PASS",
+  "integration": {
+    "commit": "aa789ce2f7137f65c1926f95cccd319d5c3d138e",
+    "runAt": "2026-12-18T23:37:28.405412+07:00",
+    "environment": "4 services / H2 / RabbitMQ isolated vhost",
+    "liveDatabasesTouched": false,
+    "checks": [
+      {
+        "id": "START_ALL",
+        "passed": true,
+        "detail": "Four real services started with four separate H2 databases"
+      },
+      {
+        "id": "CRUD_CATEGORIES",
+        "passed": true,
+        "detail": "List/detail/create/update/delete and blank-name validation"
+      },
+      {
+        "id": "CRUD_BRANDS",
+        "passed": true,
+        "detail": "List/detail/create/update/delete and blank-name validation"
+      },
+      {
+        "id": "CRUD_PRODUCTS_IMAGES",
+        "passed": true,
+        "detail": "Product/image CRUD, duplicate SKU, negative price, unsafe image URL and linked-category protection"
+      },
+      {
+        "id": "CRUD_CUSTOMERS_ADDRESSES",
+        "passed": true,
+        "detail": "CRUD/soft delete/reactivate, search/filter/page, address ownership, duplicate contact and invalid phone"
+      },
+      {
+        "id": "CRUD_STOCK",
+        "passed": true,
+        "detail": "Stock CRUD/filter/page and nonnegative validation, soft delete then reactivate"
+      },
+      {
+        "id": "NO_OVERSELL",
+        "passed": true,
+        "detail": "Shortage rejects order without stock/order side effects"
+      },
+      {
+        "id": "CONSUMER_PAUSED",
+        "passed": true,
+        "detail": "Result waits in durable queue while Order result consumer is disabled"
+      },
+      {
+        "id": "CONSUMER_RESUMED",
+        "passed": true,
+        "detail": "Restarted Order persisted data and consumed queued result"
+      },
+      {
+        "id": "MQ_ROUTED_stock.deduct",
+        "passed": true,
+        "detail": "Command routed to the isolated queue"
+      },
+      {
+        "id": "MQ_ROUTED_stock.restore",
+        "passed": true,
+        "detail": "Command routed to the isolated queue"
+      },
+      {
+        "id": "CANCEL_AND_DUPLICATE",
+        "passed": true,
+        "detail": "Cancellation restores once; late/duplicate commands do not alter stock"
+      },
+      {
+        "id": "SNAPSHOT_AND_PRICE",
+        "passed": true,
+        "detail": "Verified Customer snapshot is immutable; total uses Product price"
+      },
+      {
+        "id": "COD_COMPLETION",
+        "passed": true,
+        "detail": "Full COD/complete flow; duplicate payment/completion preserve timestamps and stock"
+      },
+      {
+        "id": "UNAVAILABLE_CUSTOMER",
+        "passed": true,
+        "detail": "HTTP 503, no new order, safe error when customer is offline"
+      },
+      {
+        "id": "UNAVAILABLE_PRODUCT",
+        "passed": true,
+        "detail": "HTTP 503, no new order, safe error when product is offline"
+      },
+      {
+        "id": "UNAVAILABLE_INVENTORY",
+        "passed": true,
+        "detail": "HTTP 503, no new order, safe error when inventory is offline"
+      },
+      {
+        "id": "FINAL_BALANCE",
+        "passed": true,
+        "detail": "All successful/cancelled/failed flows reconcile stock"
+      }
+    ],
+    "fixtures": {
+      "cancelledOrderId": 2,
+      "completedOrderId": 33,
+      "productId": 1,
+      "customerId": 1,
+      "finalStock": 19,
+      "paidAmount": 19990000
+    },
+    "passed": true
+  },
+  "nativeReadOnly": [
+    "product|CONNECTED|SCHEMA_OK",
+    "customer|CONNECTED|SCHEMA_OK",
+    "inventory|CONNECTED|SCHEMA_OK",
+    "order|CONNECTED|MISSING:inventory_status,inventory_error,inventory_updated_at,payment_method,payment_status,paid_amount,paid_at,completed_at"
+  ],
+  "ui": {
+    "clientTracking": "PASS - order 33 COMPLETED/PAID 19,990,000 VND",
+    "adminRevenue": "PASS - 1 paid/completed order = 19,990,000 VND; stock 19",
+    "mockAdmin": "PASS - Quản trị viên Hang Mobile / Admin / Giả lập",
+    "customerList": "PASS - 2 synthetic active customers",
+    "productSearch": "PASS - no-match 0 and Phone 1; available 19",
+    "orderSearch": "PASS - query 33 returns one order"
+  },
+  "limits": [
+    "Scheduler optional and not implemented",
+    "No peer cross-check performed",
+    "Migration tests require UTF-8 console configuration",
+    "Native synthetic completed COD order remains in history and is included in dashboard revenue; not real sales"
+  ],
+  "nativeMigration": {
+    "appliedAt": "2026-12-17",
+    "files": [
+      "database/order_inventory_status_migration.sql",
+      "database/order_cod_migration.sql"
+    ],
+    "addedColumns": [
+      "inventory_status",
+      "inventory_error",
+      "inventory_updated_at",
+      "payment_method",
+      "payment_status",
+      "paid_amount",
+      "paid_at",
+      "completed_at"
+    ],
+    "legacyOrdersPreserved": 2,
+    "metadataVerified": true,
+    "transactionCommitted": true
+  },
+  "nativeAttempts": [
+    {
+      "runAt": "2026-12-17T23:28:57.115424+07:00",
+      "environment": "MySQL + SQL Server / real services / isolated RabbitMQ vhost",
+      "checks": [
+        {
+          "id": "N01_NATIVE_SCHEMA_VALIDATE",
+          "passed": true
+        }
+      ],
+      "fixtures": {},
+      "passed": false,
+      "error": "AssertionError: ('customer', 'POST', 'customers/3/addresses', 503, 201)"
+    },
+    {
+      "runAt": "2026-12-18T22:28:09.625255+07:00",
+      "environment": "MySQL + SQL Server / real services / isolated RabbitMQ vhost",
+      "checks": [],
+      "fixtures": {},
+      "passed": false,
+      "error": "TimeoutError: product startup; see D:\\LTW3\\NguyenThiThuHang-Microservices\\tmp\\lab05-native-20261218-222809\\product.log"
+    },
+    {
+      "runAt": "2026-12-18T22:35:41.793655+07:00",
+      "environment": "MySQL + SQL Server / real services / isolated RabbitMQ vhost",
+      "checks": [
+        {
+          "id": "N01_NATIVE_SCHEMA_VALIDATE",
+          "passed": true
+        },
+        {
+          "id": "N02_NATIVE_FIXTURES",
+          "passed": true
+        },
+        {
+          "id": "N03_NO_OVERSELL",
+          "passed": true
+        },
+        {
+          "id": "N04_RABBIT_DEDUCTION",
+          "passed": true
+        },
+        {
+          "id": "N05_CANCEL_RESTORE",
+          "passed": true
+        },
+        {
+          "id": "N06_COD_GUARDS",
+          "passed": true
+        },
+        {
+          "id": "N07_COD_COMPLETE",
+          "passed": true
+        },
+        {
+          "id": "N08_IDEMPOTENCY",
+          "passed": true
+        },
+        {
+          "id": "N09_HISTORY_PROTECTION",
+          "passed": true
+        },
+        {
+          "id": "N10_SQLSERVER_RESTART_PERSISTENCE",
+          "passed": true
+        },
+        {
+          "id": "N12_EXISTING_ORDERS_UNCHANGED",
+          "passed": true
+        },
+        {
+          "id": "N11_FIXTURE_DEACTIVATION",
+          "passed": true
+        }
+      ],
+      "fixtures": {
+        "label": "LAB05-TEST-20261218-223541",
+        "categoryId": 4,
+        "brandId": 3,
+        "productId": 3,
+        "customerId": 4,
+        "addressId": 2,
+        "cancelledOrderId": 4,
+        "completedOrderId": 5,
+        "finalStock": 19,
+        "reserved": 0,
+        "paidAmount": 19990000,
+        "deactivated": true,
+        "retainedOrders": true
+      },
+      "existingOrdersPreserved": 2,
+      "passed": true
+    }
+  ],
+  "customerRegression": {
+    "date": "2026-12-18",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "fix": "Native FOR UPDATE without OF alias, compatible with MariaDB XAMPP and H2"
+  },
+  "nativeIntegration": {
+    "runAt": "2026-12-18T22:35:41.793655+07:00",
+    "environment": "MySQL + SQL Server / real services / isolated RabbitMQ vhost",
+    "checks": [
+      {
+        "id": "N01_NATIVE_SCHEMA_VALIDATE",
+        "passed": true
+      },
+      {
+        "id": "N02_NATIVE_FIXTURES",
+        "passed": true
+      },
+      {
+        "id": "N03_NO_OVERSELL",
+        "passed": true
+      },
+      {
+        "id": "N04_RABBIT_DEDUCTION",
+        "passed": true
+      },
+      {
+        "id": "N05_CANCEL_RESTORE",
+        "passed": true
+      },
+      {
+        "id": "N06_COD_GUARDS",
+        "passed": true
+      },
+      {
+        "id": "N07_COD_COMPLETE",
+        "passed": true
+      },
+      {
+        "id": "N08_IDEMPOTENCY",
+        "passed": true
+      },
+      {
+        "id": "N09_HISTORY_PROTECTION",
+        "passed": true
+      },
+      {
+        "id": "N10_SQLSERVER_RESTART_PERSISTENCE",
+        "passed": true
+      },
+      {
+        "id": "N12_EXISTING_ORDERS_UNCHANGED",
+        "passed": true
+      },
+      {
+        "id": "N11_FIXTURE_DEACTIVATION",
+        "passed": true
+      }
+    ],
+    "fixtures": {
+      "label": "LAB05-TEST-20261218-223541",
+      "categoryId": 4,
+      "brandId": 3,
+      "productId": 3,
+      "customerId": 4,
+      "addressId": 2,
+      "cancelledOrderId": 4,
+      "completedOrderId": 5,
+      "finalStock": 19,
+      "reserved": 0,
+      "paidAmount": 19990000,
+      "deactivated": true,
+      "retainedOrders": true
+    },
+    "existingOrdersPreserved": 2,
+    "passed": true
+  },
+  "nativeAfterMigration": [
+    "product|CONNECTED|SCHEMA_OK",
+    "customer|CONNECTED|SCHEMA_OK",
+    "inventory|CONNECTED|SCHEMA_OK",
+    "order|CONNECTED|SCHEMA_OK"
+  ],
+  "integrationHistory": [
+    {
+      "commit": "aa789ce2f7137f65c1926f95cccd319d5c3d138e",
+      "runAt": "2026-12-17T23:03:01.297279+07:00",
+      "environment": "4 services / H2 / RabbitMQ isolated vhost",
+      "liveDatabasesTouched": false,
+      "checks": [
+        {
+          "id": "START_ALL",
+          "passed": true,
+          "detail": "Four real services started with four separate H2 databases"
+        },
+        {
+          "id": "CRUD_CATEGORIES",
+          "passed": true,
+          "detail": "List/detail/create/update/delete and blank-name validation"
+        },
+        {
+          "id": "CRUD_BRANDS",
+          "passed": true,
+          "detail": "List/detail/create/update/delete and blank-name validation"
+        },
+        {
+          "id": "CRUD_PRODUCTS_IMAGES",
+          "passed": true,
+          "detail": "Product/image CRUD, duplicate SKU, negative price, unsafe image URL and linked-category protection"
+        },
+        {
+          "id": "CRUD_CUSTOMERS_ADDRESSES",
+          "passed": true,
+          "detail": "CRUD/soft delete/reactivate, search/filter/page, address ownership, duplicate contact and invalid phone"
+        },
+        {
+          "id": "CRUD_STOCK",
+          "passed": true,
+          "detail": "Stock CRUD/filter/page and nonnegative validation, soft delete then reactivate"
+        },
+        {
+          "id": "NO_OVERSELL",
+          "passed": true,
+          "detail": "Shortage rejects order without stock/order side effects"
+        },
+        {
+          "id": "CONSUMER_PAUSED",
+          "passed": true,
+          "detail": "Result waits in durable queue while Order result consumer is disabled"
+        },
+        {
+          "id": "CONSUMER_RESUMED",
+          "passed": true,
+          "detail": "Restarted Order persisted data and consumed queued result"
+        },
+        {
+          "id": "MQ_ROUTED_stock.deduct",
+          "passed": true,
+          "detail": "Command routed to the isolated queue"
+        },
+        {
+          "id": "MQ_ROUTED_stock.restore",
+          "passed": true,
+          "detail": "Command routed to the isolated queue"
+        },
+        {
+          "id": "CANCEL_AND_DUPLICATE",
+          "passed": true,
+          "detail": "Cancellation restores once; late/duplicate commands do not alter stock"
+        },
+        {
+          "id": "SNAPSHOT_AND_PRICE",
+          "passed": true,
+          "detail": "Verified Customer snapshot is immutable; total uses Product price"
+        },
+        {
+          "id": "COD_COMPLETION",
+          "passed": true,
+          "detail": "Full COD/complete flow; duplicate payment/completion preserve timestamps and stock"
+        },
+        {
+          "id": "UNAVAILABLE_CUSTOMER",
+          "passed": true,
+          "detail": "HTTP 503, no new order, safe error when customer is offline"
+        },
+        {
+          "id": "UNAVAILABLE_PRODUCT",
+          "passed": true,
+          "detail": "HTTP 503, no new order, safe error when product is offline"
+        },
+        {
+          "id": "UNAVAILABLE_INVENTORY",
+          "passed": true,
+          "detail": "HTTP 503, no new order, safe error when inventory is offline"
+        },
+        {
+          "id": "FINAL_BALANCE",
+          "passed": true,
+          "detail": "All successful/cancelled/failed flows reconcile stock"
+        }
+      ],
+      "fixtures": {
+        "cancelledOrderId": 2,
+        "completedOrderId": 33,
+        "productId": 1,
+        "customerId": 1,
+        "finalStock": 19,
+        "paidAmount": 19990000
+      },
+      "passed": true
+    }
+  ],
+  "collectionHttp": {
+    "runAt": "2026-12-18T16:39:05.709Z",
+    "environment": "HTTP to real Product/Customer apps with isolated H2; generated collection scripts executed by limited Node vm runner, not Postman desktop",
+    "checks": [
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - 01 Thêm",
+        "httpStatus": 201,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - 02 Danh sách",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - 03 Chi tiết",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - 04 Sửa",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - 05 Chặn tên trắng",
+        "httpStatus": 400,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - 01 Thêm",
+        "httpStatus": 201,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - 02 Danh sách",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - 03 Chi tiết",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - 04 Sửa",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - 05 Chặn tên trắng",
+        "httpStatus": 400,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - 01 Thêm",
+        "httpStatus": 201,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - 02 Danh sách",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - 03 Chi tiết",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - 04 Sửa giá",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - 05 Trùng SKU",
+        "httpStatus": 409,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - 06 Giá âm",
+        "httpStatus": 400,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - Chặn xóa đang có sản phẩm",
+        "httpStatus": 409,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - Chặn xóa đang có sản phẩm",
+        "httpStatus": 409,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Ảnh - 01 Thêm",
+        "httpStatus": 201,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Ảnh - 02 Danh sách",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Ảnh - 03 Chi tiết",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Ảnh - 04 Sửa",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Ảnh - 05 Chặn URL không hợp lệ",
+        "httpStatus": 400,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - Chặn xóa khi còn ảnh",
+        "httpStatus": 409,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Ảnh - 06 Xóa ảnh thử",
+        "httpStatus": 204,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Ảnh - 07 Kiểm tra đã xóa",
+        "httpStatus": 404,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - Dọn bản ghi thử",
+        "httpStatus": 204,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Sản phẩm - Kiểm tra đã xóa",
+        "httpStatus": 404,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - Dọn bản ghi thử",
+        "httpStatus": 204,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Danh mục - Kiểm tra đã xóa",
+        "httpStatus": 404,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - Dọn bản ghi thử",
+        "httpStatus": 204,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "ProductService",
+        "request": "Thương hiệu - Kiểm tra đã xóa",
+        "httpStatus": 404,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 01 Thêm",
+        "httpStatus": 201,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 02 Danh sách và tìm/lọc",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 03 Chi tiết",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 04 Sửa",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 05 Trùng liên hệ",
+        "httpStatus": 409,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 06 Số điện thoại sai",
+        "httpStatus": 400,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 07 Tên trắng",
+        "httpStatus": 400,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Địa chỉ - 01 Thêm",
+        "httpStatus": 201,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Địa chỉ - 02 Danh sách",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Địa chỉ - 03 Chi tiết",
+        "httpStatus": 200,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Địa chỉ - 04 Sửa",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Địa chỉ - 05 Validation",
+        "httpStatus": 400,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Địa chỉ - 06 Xóa địa chỉ thử",
+        "httpStatus": 204,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Địa chỉ - 07 Kiểm tra đã xóa",
+        "httpStatus": 404,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 08 Ngừng hoạt động",
+        "httpStatus": 204,
+        "assertions": 1,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 09 Kiểm tra ngừng hoạt động",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 10 Bật lại",
+        "httpStatus": 200,
+        "assertions": 2,
+        "passed": true
+      },
+      {
+        "collection": "CustomerService",
+        "request": "Khách - 11 Dọn khách thử bằng ngừng hoạt động",
+        "httpStatus": 204,
+        "assertions": 1,
+        "passed": true
+      }
+    ],
+    "passed": true,
+    "assertions": 67
+  },
+  "peerReview": {
+    "status": "NOT_PERFORMED",
+    "reason": "Chưa có project/người kiểm tra chéo; sinh viên cho biết không làm chung với ai. Cần ghép người kiểm tra hoặc xác nhận miễn từ giảng viên, chưa coi là hoàn thành."
+  },
+  "handover": {
+    "reviewedAt": "2026-12-18T23:42:25.974228+07:00",
+    "README": "UPDATED",
+    "WordV2": "UPDATED",
+    "Excel": "UPDATED",
+    "gitCommitPush": "USER_WILL_DO",
+    "teacherSubmission": "NOT_PERFORMED",
+    "excelPath": "outputs/lab05-fgh/NguyenThiThuHang_2124110115.xlsx",
+    "wordVerification": {
+      "renderer": "Microsoft Word PDF export + bundled Poppler",
+      "pages": 5,
+      "structure": "6 tables retained; scoped updates and F-H outcomes"
+    },
+    "canonicalExcelPath": "docs/NguyenThiThuHang_2124110115.xlsx",
+    "submissionPackage": "outputs/lab05-fgh/NguyenThiThuHang_2124110115_TaiLieuLab05.zip"
+  }
+}
